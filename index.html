@@ -31,7 +31,8 @@ body.go #tw,body.go #bh{opacity:1}
 <div id="tw">Каждый лепесток шепчет о любви к тебе...</div>
 <div id="bh">Коснись и вращай • Для Дианы</div>
 <script type="module">
-setTimeout(()=>{if(window.Telegram?.WebApp){const t=window.Telegram.WebApp;t.ready();t.expand();t.setHeaderColor?.('#000000');t.setBackgroundColor?.('#000000');}},300);
+  let started=false,startTime=0;
+document.getElementById('startBtn').onclick=()=>{started=true;startTime=performance.now()/1000;document.getElementById('intro').classList.add('hide');document.body.classList.add('go');};
 const U='https://'+'cdn.jsdelivr.net/npm/three@0.160.0';
 const[THREE,{OrbitControls},{FontLoader},{TextGeometry},{EffectComposer},{RenderPass},{UnrealBloomPass}]=await Promise.all([
   import(U+'/build/three.module.js'),import(U+'/examples/jsm/controls/OrbitControls.js'),import(U+'/examples/jsm/loaders/FontLoader.js'),
@@ -58,8 +59,7 @@ const l1=new THREE.PointLight(0xff2a85,14,14);l1.position.set(0,1.6,0);scene.add
 let diana=null;new FontLoader().load(U+'/examples/fonts/gentilis_bold.typeface.json',f=>{const tg=new TextGeometry('Diana',{font:f,size:0.88,height:0.24,curveSegments:14,bevelEnabled:true,bevelThickness:0.04,bevelSize:0.028,bevelSegments:5});tg.center();diana=new THREE.Mesh(tg,new THREE.MeshPhysicalMaterial({color:0xffffff,emissive:0xff3b94,emissiveIntensity:1.5,roughness:0.14,metalness:0.3,clearcoat:1}));diana.rotation.x=-0.25;center.add(diana);});
 const spGeo=new THREE.BufferGeometry(),spPos=new Float32Array(500*3);for(let i=0;i<500;i++){const r=1.5+Math.random()*10,a=Math.random()*6.28;spPos.set([Math.cos(a)*r,(Math.random()-0.2)*9,Math.sin(a)*r],i*3);}spGeo.setAttribute('position',new THREE.BufferAttribute(spPos,3));
 const pts=new THREE.Points(spGeo,new THREE.PointsMaterial({color:0xff77bb,size:0.13,transparent:true,opacity:0.85,blending:THREE.AdditiveBlending}));scene.add(pts);
-let started=false,startTime=0;const clock=new THREE.Clock();
-document.getElementById('startBtn').addEventListener('click',()=>{started=true;startTime=clock.getElapsedTime();document.getElementById('intro').classList.add('hide');document.body.classList.add('go');window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('success');});
+const clock=new THREE.Clock();
 function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime(),since=started?Math.max(0,t-startTime):0,b=started?(1-Math.pow(1-Math.min(since/4.2,1),3)):0;pMat.uniforms.uT.value=t;pMat.uniforms.uB.value=b;cores.forEach(m=>{const d=m.userData,lb=THREE.MathUtils.smoothstep(b,(4-d.li)*0.08,1),tl=THREE.MathUtils.lerp(d.b,d.o,lb)+Math.sin(t*1.15-d.li*0.55+d.ang)*0.045*lb,dr=d.r*(0.72+0.28*lb);m.position.set(Math.sin(d.ang)*dr,d.y,Math.cos(d.ang)*dr);m.rotation.set(0,d.ang,0);m.rotateX(tl);});flower.rotation.y=t*0.14;if(diana){center.position.y=1.25+b*0.35+Math.sin(t*1.6)*0.08;diana.rotation.y=THREE.MathUtils.lerp(diana.rotation.y,Math.atan2(camera.position.x,camera.position.z),0.06);}const arr=pts.geometry.attributes.position.array;for(let i=1;i<arr.length;i+=3){arr[i]+=0.012;if(arr[i]>6.5)arr[i]=-2;}pts.geometry.attributes.position.needsUpdate=true;controls.autoRotate=true;controls.autoRotateSpeed=0.6;controls.update();composer.render();}
 animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);});
 </script>
