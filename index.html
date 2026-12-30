@@ -12,7 +12,7 @@
             box-sizing: border-box;
         }
         body {
-            background-color: #060608;
+            background-color: #050507;
             overflow: hidden;
             display: flex;
             justify-content: center;
@@ -34,19 +34,16 @@
             const tg = window.Telegram.WebApp;
             tg.ready();
             tg.expand();
-            tg.setHeaderColor('#060608');
-            tg.setBackgroundColor('#060608');
+            tg.setHeaderColor('#050507');
+            tg.setBackgroundColor('#050507');
         }
 
         const canvas = document.getElementById('canvas');
         const ctx = canvas.getContext('2d');
 
-        // Фраза, из которой строится весь цветок (как "для*тебя" на скрине)
         const PHRASE = "Диана*я*тебя*люблю*";
-
-        // Плотная сетка символов, как на скриншоте из терминала
-        const CELL_W = 7.5;
-        const CELL_H = 11.5;
+        const CELL_W = 7.2;
+        const CELL_H = 11.0;
 
         let cols = 0;
         let rows = 0;
@@ -70,138 +67,149 @@
         window.addEventListener('resize', resize);
         resize();
 
-        // Плавная функция раскрытия из оригинального кода bloom.py
         function easeOutCubic(x) {
             return 1 - Math.pow(1 - x, 3);
         }
 
-        // Слои лепестков (структура бутона как на видео)
-        const LAYERS = [
-            { petals: 5, length: 0.42, tiltBase: 0.30, lift: 0.48, offset: 0.15, shade: 0.65 },
-            { petals: 6, length: 0.65, tiltBase: 0.58, lift: 0.36, offset: 0.75, shade: 0.80 },
-            { petals: 7, length: 0.88, tiltBase: 0.88, lift: 0.22, offset: 1.35, shade: 0.92 },
-            { petals: 8, length: 1.08, tiltBase: 1.15, lift: 0.08, offset: 1.95, shade: 1.00 }
-        ];
+        // Генерация 24 лепестков розы по золотому сечению (спираль от плотного центра к краям)
+        const TOTAL_PETALS = 24;
+        const GOLDEN_ANGLE = 2.39996323; // ~137.5 градусов
+        const PETALS = [];
+
+        for (let i = 0; i < TOTAL_PETALS; i++) {
+            const progress = i / (TOTAL_PETALS - 1); // от 0 (центр) до 1 (внешние лепестки)
+            PETALS.push({
+                angle: i * GOLDEN_ANGLE,
+                progress: progress,
+                // Внутренние лепестки выше и уже, внешние — шире и сильнее раскрываются
+                height: 0.55 + progress * 0.48,
+                widthScale: 0.32 + progress * 0.42,
+                baseRadius: 0.06 + progress * 0.24,
+                maxTilt: 0.15 + Math.pow(progress, 1.15) * 1.15,
+                curlAmount: 0.10 + Math.pow(progress, 1.3) * 0.35
+            });
+        }
 
         const startTime = performance.now();
 
         function render(now) {
             const t = (now - startTime) / 1000;
 
-            // Формула раскрытия как на 1-м скриншоте: ease((t - 0.7) / 4.3)
-            const rawBloom = Math.min(1, Math.max(0, (t - 0.5) / 4.3));
-            const bloom = easeOutCubic(rawBloom) + Math.sin(t * 1.4) * 0.025 * rawBloom;
-            const rotY = t * 0.25; // Плавное вращение цветка
+            // Плавное распускание бутона розы + легкое дыхание
+            const rawBloom = Math.min(1, Math.max(0, (t - 0.4) / 4.2));
+            const bloom = easeOutCubic(rawBloom) + Math.sin(t * 1.4) * 0.02 * rawBloom;
+            const rotY = t * 0.28;
 
             zBuffer.fill(-999);
             charBuffer.fill(' ');
             colorBuffer.fill('');
 
-            const scale = Math.min(window.innerWidth, window.innerHeight) * 0.44;
+            const scale = Math.min(window.innerWidth, window.innerHeight) * 0.48;
             const centerX = cols / 2;
             const centerY = rows / 2;
 
-            // Источник света сверху-спереди (как diffuse + rim на 1-м скрине)
-            const lx = 0.25, ly = -0.65, lz = 0.72;
+            // Свет сверху-сбоку для четких граней лепестков розы
+            const lx = 0.35, ly = -0.75, lz = 0.55;
             const lLen = Math.hypot(lx, ly, lz);
             const light = [lx / lLen, ly / lLen, lz / lLen];
 
-            // Проходим по всем слоям и лепесткам
-            LAYERS.forEach((layer, lIdx) => {
-                for (let p = 0; p < layer.petals; p++) {
-                    const phi = (2 * Math.PI * p) / layer.petals + layer.offset + rotY + lIdx * 0.07;
+            PETALS.forEach((petal) => {
+                const phi = petal.angle + rotY;
+                const uSteps = 46;
+                const vSteps = 36;
 
-                    // Высокая плотность точек, чтобы в лепестках не было дыр
-                    const uSteps = 55;
-                    const vSteps = 40;
+                // Раскрытие зависит от того, насколько лепесток близко к краю
+                const openFactor = (0.22 + 0.78 * bloom);
+                const tiltAngle = petal.maxTilt * openFactor;
 
-                    for (let iu = 0; iu <= uSteps; iu++) {
-                        const u = iu / uSteps;
+                for (let iu = 0; iu <= uSteps; iu++) {
+                    const u = iu / uSteps; // 0 = основание, 1 = верхний край лепестка
 
-                        // Точная формула ширины лепестка со 2-го скрина:
-                        // width = length * sin(pi * u) ** 0.75
-                        const width = (layer.length * 0.48) * Math.pow(Math.sin(Math.PI * u), 0.75);
+                    // Форма лепестка розы: узкий у основания, округлый и широкий сверху (сердцевидный силуэт)
+                    const profile = Math.sin(Math.pow(u, 0.72) * Math.PI);
+                    const topFlair = Math.pow(u, 1.8) * 0.22;
+                    const halfWidth = (profile + topFlair) * petal.widthScale;
 
-                        // Наклон и закручивание кончика лепестка (tilt + curl)
-                        const tilt = (0.08 + layer.tiltBase * bloom) * u;
-                        const curl = Math.sin(u * Math.PI) * 0.14 * bloom;
+                    // Заворачивание верхнего края лепестка розы наружу (характерный изгиб розы)
+                    const lipCurl = Math.pow(Math.max(0, u - 0.55) / 0.45, 2.2) * petal.curlAmount * openFactor;
 
-                        for (let iv = 0; iv <= vSteps; iv++) {
-                            const v = (iv / vSteps) * 2 - 1; // от -1 до 1
+                    for (let iv = 0; iv <= vSteps; iv++) {
+                        const v = (iv / vSteps) * 2 - 1; // от -1 (левый край) до 1 (правый край)
 
-                            const r = u * layer.length * (0.35 + 0.65 * bloom) + curl;
-                            const cup = (v * v) * 0.11 * (1 - u * 0.4); // Изогнутость лепестка лодочкой
+                        // Лепесток обнимает бутон полукругом (цилиндрический изгиб)
+                        const wrapAngle = v * (1.15 - petal.progress * 0.35);
+                        const cupRadius = petal.baseRadius + u * petal.height * Math.sin(tiltAngle) + lipCurl;
 
-                            const localX = r * Math.sin(tilt) + cup;
-                            const localY = -r * Math.cos(tilt) * layer.lift * 2.1 + (u * u * 0.22 * bloom);
-                            const localZ = v * width;
+                        // Заостренный уголок по центру верхнего края лепестка (типично для розы)
+                        const centerTip = (1 - v * v) * Math.pow(u, 3) * 0.06 * openFactor;
 
-                            // Поворот лепестка вокруг центра бутона
-                            const cosA = Math.cos(phi);
-                            const sinA = Math.sin(phi);
+                        const localX = Math.cos(wrapAngle) * (cupRadius + centerTip);
+                        const localZ = Math.sin(wrapAngle) * halfWidth * 1.45;
+                        // Высота точки: бутон вытянут вверх как у розы/тюльпана
+                        const localY = -u * petal.height * Math.cos(tiltAngle * 0.78) + (v * v * 0.06 * u) + 0.28;
 
-                            let x = localX * cosA - localZ * sinA;
-                            let y = localY;
-                            let z = localX * sinA + localZ * cosA;
+                        // Поворот лепестка вокруг оси цветка
+                        const cosA = Math.cos(phi);
+                        const sinA = Math.sin(phi);
 
-                            // Наклон всего цветка к зрителю (вид сверху-сбоку, как на скринах)
-                            const camTilt = 0.72;
-                            const y2 = y * Math.cos(camTilt) - z * Math.sin(camTilt);
-                            const z2 = y * Math.sin(camTilt) + z * Math.cos(camTilt);
-                            y = y2;
-                            z = z2;
+                        let x = localX * cosA - localZ * sinA;
+                        let y = localY;
+                        let z = localX * sinA + localZ * cosA;
 
-                            // Ортографическая/мягкая проекция на плоскую сетку экрана
-                            const perspective = 3.2 / (3.2 - z);
-                            const screenX = Math.floor(centerX + (x * scale * perspective) / CELL_W);
-                            const screenY = Math.floor(centerY + (y * scale * perspective) / CELL_H + 1);
+                        // Наклон цветка к камере (вид под углом 3/4, чтобы видна была и глубина бутона, и боковой силуэт)
+                        const camTilt = 0.58;
+                        const y2 = y * Math.cos(camTilt) - z * Math.sin(camTilt);
+                        const z2 = y * Math.sin(camTilt) + z * Math.cos(camTilt);
+                        y = y2;
+                        z = z2;
 
-                            if (screenX >= 0 && screenX < cols && screenY >= 0 && screenY < rows) {
-                                const idx = screenY * cols + screenX;
+                        const perspective = 3.0 / (3.0 - z);
+                        const screenX = Math.floor(centerX + (x * scale * perspective) / CELL_W);
+                        const screenY = Math.floor(centerY + (y * scale * perspective) / CELL_H);
 
-                                if (z > zBuffer[idx]) {
-                                    zBuffer[idx] = z;
+                        if (screenX >= 0 && screenX < cols && screenY >= 0 && screenY < rows) {
+                            const idx = screenY * cols + screenX;
 
-                                    // Нормаль поверхности для теней и подсветки краев
-                                    const nx = cosA * 0.45 + v * (-sinA) * 0.55;
-                                    const ny = -0.55 + u * 0.45;
-                                    const nz = sinA * 0.45 + v * cosA * 0.55 + 0.45;
-                                    const nLen = Math.hypot(nx, ny, nz);
+                            if (z > zBuffer[idx]) {
+                                zBuffer[idx] = z;
 
-                                    const dot = (nx * light[0] + ny * light[1] + nz * light[2]) / nLen;
-                                    const diffuse = Math.max(0.0, dot);
-                                    const rim = Math.pow(Math.abs(ny / nLen), 2) * 0.35;
+                                // Расчет нормали для реалистичных теней между лепестками розы
+                                const nx = cosA * Math.cos(wrapAngle) - sinA * Math.sin(wrapAngle) * 0.6;
+                                const ny = -0.45 + u * 0.35 - lipCurl * 1.2;
+                                const nz = sinA * Math.cos(wrapAngle) + cosA * Math.sin(wrapAngle) * 0.6 + 0.35;
+                                const nLen = Math.hypot(nx, ny, nz);
 
-                                    // Светлая окантовка по краям каждого лепестка (как на скриншоте)
-                                    const borderHighlight = Math.pow(Math.abs(v), 4) * 0.45 + (u > 0.9 ? 0.35 : 0);
+                                const dot = (nx * light[0] + ny * light[1] + nz * light[2]) / nLen;
+                                const diffuse = Math.max(0.0, dot);
 
-                                    // Глубокая тень к центру каждого лепестка (создает 3D-объем)
-                                    const innerShadow = 0.25 + 0.75 * Math.pow(u, 0.85);
+                                // Яркая окантовка по верхнему и боковым краям каждого лепестка — делает лепестки различимыми!
+                                const edgeRim = Math.pow(Math.abs(v), 4.5) * 0.45 + Math.pow(u, 5.0) * 0.55;
 
-                                    let brightness = (diffuse * 0.65 + rim + borderHighlight + 0.12) * innerShadow * layer.shade;
-                                    brightness = Math.min(1.0, Math.max(0.08, brightness));
+                                // Глубокая тень у основания лепестков внутри бутона
+                                const depthAO = (0.18 + 0.82 * Math.pow(u, 0.9)) * (0.45 + 0.55 * petal.progress);
 
-                                    // Сплошной непрерывный текст по строкам экрана (ровно как на скрине!)
-                                    const charIndex = (screenX + screenY * 7) % PHRASE.length;
-                                    charBuffer[idx] = PHRASE[charIndex];
+                                let brightness = (diffuse * 0.68 + edgeRim + 0.10) * depthAO;
+                                brightness = Math.min(1.0, Math.max(0.06, brightness));
 
-                                    // Фирменная палитра: от глубокого вишневого в тенях до нежно-розового/белого на свету
-                                    const rCol = Math.floor(45 + 210 * brightness);
-                                    const gCol = Math.floor(5 + 150 * Math.pow(brightness, 2.3));
-                                    const bCol = Math.floor(22 + 175 * Math.pow(brightness, 1.9));
-                                    colorBuffer[idx] = `rgb(${rCol},${gCol},${bCol})`;
-                                }
+                                // Сплошной текст "Диана*я*тебя*люблю*"
+                                const charIndex = (screenX + screenY * 7) % PHRASE.length;
+                                charBuffer[idx] = PHRASE[charIndex];
+
+                                // Контрастный переход от глубокого темно-бордового в глубине к ярко-розовому на краях лепестков
+                                const rCol = Math.floor(38 + 217 * brightness);
+                                const gCol = Math.floor(4 + 145 * Math.pow(brightness, 2.4));
+                                const bCol = Math.floor(18 + 165 * Math.pow(brightness, 2.0));
+                                colorBuffer[idx] = `rgb(${rCol},${gCol},${bCol})`;
                             }
                         }
                     }
                 }
             });
 
-            // Отрисовка плоской ASCII-матрицы на экран
-            ctx.fillStyle = '#060608';
+            ctx.fillStyle = '#050507';
             ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
 
-            ctx.font = 'bold 10.5px "Courier New", monospace';
+            ctx.font = 'bold 10.2px "Courier New", monospace';
             ctx.textBaseline = 'top';
 
             for (let r = 0; r < rows; r++) {
@@ -219,5 +227,3 @@
 
         requestAnimationFrame(render);
     </script>
-</body>
-</html>
