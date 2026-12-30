@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Открой, чтобы получить маленькое чудо ✨</title>
+<meta property="og:title" content="Открой, чтобы получить маленькое чудо ✨">
+<meta property="og:description" content="Специально для Дианы ❤️ Нажми, чтобы открыть...">
+<script src="https://telegram.org"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;touch-action:none;font-family:-apple-system,Georgia,serif}
+canvas{display:block;width:100vw;height:100vh}
+#intro{position:fixed;inset:0;z-index:10;background:radial-gradient(circle,#260013 0%,#000 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity 1s,visibility 1s}
+#intro.hide{opacity:0;visibility:hidden;pointer-events:none}
+.mt{font-style:italic;font-size:clamp(2rem,7vw,3rem);color:#ffcce6;text-shadow:0 0 22px #ff1e82;margin-bottom:14px}
+.ms{font-size:.9rem;color:rgba(255,180,215,.75);margin-bottom:34px;font-family:sans-serif}
+.btn{background:linear-gradient(135deg,#ff1e7a,#b8004c);border:1px solid rgba(255,170,215,.55);color:#fff;font-size:.95rem;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;padding:16px 34px;border-radius:999px;cursor:pointer;box-shadow:0 0 30px rgba(255,30,125,.7);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+#tw{position:fixed;top:28px;width:100%;text-align:center;pointer-events:none;z-index:2;font-style:italic;font-size:22px;color:rgba(255,195,228,.9);text-shadow:0 0 18px #ff2a85;opacity:0;transition:opacity 2s .8s}
+#bh{position:fixed;bottom:24px;width:100%;text-align:center;pointer-events:none;z-index:2;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:rgba(255,160,210,.55);font-family:sans-serif;opacity:0;transition:opacity 2s 1.5s}
+body.go #tw,body.go #bh{opacity:1}
+</style>
+</head>
+<body>
+<div id="intro">
+  <div class="mt">Маленькое чудо<br>для Дианы ✨</div>
+  <div class="ms">Нажми на кнопку ниже, чтобы открыть</div>
+  <button class="btn" id="startBtn">Открыть чудо ❤️</button>
+</div>
+<div id="tw">Каждый лепесток шепчет о любви к тебе...</div>
+<div id="bh">Коснись и вращай • Для Дианы</div>
+<script type="module">
+setTimeout(()=>{if(window.Telegram?.WebApp){const t=window.Telegram.WebApp;t.ready();t.expand();t.setHeaderColor?.('#000000');t.setBackgroundColor?.('#000000');}},300);
+const U='https://'+'cdn.jsdelivr.net/npm/three@0.160.0';
+const[THREE,{OrbitControls},{FontLoader},{TextGeometry},{EffectComposer},{RenderPass},{UnrealBloomPass}]=await Promise.all([
+  import(U+'/build/three.module.js'),import(U+'/examples/jsm/controls/OrbitControls.js'),import(U+'/examples/jsm/loaders/FontLoader.js'),
+  import(U+'/examples/jsm/geometries/TextGeometry.js'),import(U+'/examples/jsm/postprocessing/EffectComposer.js'),import(U+'/examples/jsm/postprocessing/RenderPass.js'),import(U+'/examples/jsm/postprocessing/UnrealBloomPass.js')
+]);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x000000);scene.fog=new THREE.FogExp2(0x050003,0.024);
+const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,0.1,100);camera.position.set(0,9.2,14.2);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;document.body.appendChild(renderer.domElement);
+const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),1.4,0.72,0.16));
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.enablePan=false;controls.minDistance=4;controls.maxDistance=22;controls.maxPolarAngle=Math.PI*0.72;
+const tc=document.createElement('canvas');tc.width=512;tc.height=128;const tx=tc.getContext('2d');tx.shadowColor='#ff2a85';tx.shadowBlur=16;tx.font='bold 54px Georgia,serif';tx.textAlign='center';tx.textBaseline='middle';tx.fillStyle='#fff';tx.fillText('I Love You',256,64);
+const loveTex=new THREE.CanvasTexture(tc);loveTex.anisotropy=4;
+const flower=new THREE.Group();scene.add(flower);
+const layers=[{c:5,r:1.2,w:1.5,h:2.2,b:0.22,o:0.52,y:0.35,cup:0.55,curl:0.35,n:165},{c:7,r:1.7,w:2.1,h:2.7,b:0.32,o:0.78,y:0.20,cup:0.72,curl:0.48,n:210},{c:9,r:2.2,w:2.7,h:3.2,b:0.42,o:1.04,y:0.02,cup:0.85,curl:0.62,n:250},{c:11,r:2.7,w:3.3,h:3.6,b:0.52,o:1.28,y:-0.18,cup:0.92,curl:0.78,n:280},{c:13,r:3.2,w:3.8,h:3.9,b:0.62,o:1.48,y:-0.38,cup:0.88,curl:0.92,n:300}];
+function petalPt(u,v,L){const wp=Math.sin(Math.pow(v,0.72)*Math.PI)*(1+0.18*Math.sin(v*Math.PI*2)),notch=1-0.08*Math.exp(-Math.pow(u*4.5,2))*Math.pow(v,3);return new THREE.Vector3(u*(L.w*0.5)*wp,v*L.h*notch,(1-u*u)*Math.sin(v*Math.PI)*L.cup-Math.pow(v,2.4)*(0.45+0.55*u*u)*L.curl+Math.sin(u*5+v*3)*0.06*v);}
+let total=0;layers.forEach(L=>total+=L.c*L.n);
+const aP=new Float32Array(total*4),aL=new Float32Array(total*3),aN=new Float32Array(total*3),aU=new Float32Array(total*4),dummy=new THREE.Object3D(),cores=[],mats=[],phi=(1+Math.sqrt(5))/2;let idx=0;
+layers.forEach((L,li)=>{const step=(Math.PI*2)/L.c;for(let p=0;p<L.c;p++){const ang=p*step+li*0.68,g=new THREE.PlaneGeometry(1,1,12,16),pos=g.attributes.position;for(let i=0;i<pos.count;i++){const pt=petalPt(pos.getX(i)*2,pos.getY(i)+0.5,L);pos.setXYZ(i,pt.x,pt.y,pt.z-0.035);}g.computeVertexNormals();const cm=new THREE.Mesh(g,new THREE.MeshPhysicalMaterial({color:new THREE.Color().setHSL(0.93-li*0.012,0.88,0.22+li*0.03),emissive:0x4a0024,emissiveIntensity:0.65,roughness:0.3,clearcoat:0.85,side:THREE.DoubleSide,transparent:true,opacity:0.55,depthWrite:false}));cm.userData={li,ang,b:L.b,o:L.o,r:L.r,y:L.y};flower.add(cm);cores.push(cm);for(let k=0;k<L.n;k++){const v=Math.pow((k+0.5)/L.n,0.86)*0.97+0.02,u=THREE.MathUtils.clamp(((k*phi)%1)*2-1,-0.98,0.98),pt=petalPt(u,v,L),ptU=petalPt(Math.min(1,u+0.02),v,L),ptV=petalPt(u,Math.min(1,v+0.02),L),tU=new THREE.Vector3().subVectors(ptU,pt).normalize(),tV=new THREE.Vector3().subVectors(ptV,pt).normalize(),nrm=new THREE.Vector3().crossVectors(tU,tV).normalize();dummy.position.set(0,0,0);dummy.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(tU,tV,nrm));const sc=(0.68+0.45*Math.sin(v*Math.PI*0.85))*(0.85+li*0.08);dummy.scale.set(sc,sc,1);dummy.updateMatrix();aP.set([li,ang,L.o,L.b],idx*4);aL.set([pt.x,pt.y,pt.z],idx*3);aN.set([nrm.x,nrm.y,nrm.z],idx*3);aU.set([u,v,Math.random()*6.28,L.r],idx*4);mats.push(dummy.matrix.clone());idx++;}}});
+const pGeo=new THREE.PlaneGeometry(0.44,0.11);pGeo.setAttribute('aP',new THREE.InstancedBufferAttribute(aP,4));pGeo.setAttribute('aL',new THREE.InstancedBufferAttribute(aL,3));pGeo.setAttribute('aN',new THREE.InstancedBufferAttribute(aN,3));pGeo.setAttribute('aU',new THREE.InstancedBufferAttribute(aU,4));
+const pMat=new THREE.ShaderMaterial({uniforms:{uT:{value:0},uB:{value:0},uM:{value:loveTex}},vertexShader:`attribute vec4 aP,aU;attribute vec3 aL,aN;uniform float uT,uB;varying vec2 vUv;varying float vE,vS,vL;mat3 rX(float a){float s=sin(a),c=cos(a);return mat3(1,0,0,0,c,-s,0,s,c);}mat3 rY(float a){float s=sin(a),c=cos(a);return mat3(c,0,s,0,1,0,-s,0,c);}void main(){vUv=uv;float lb=smoothstep((4.-aP.x)*.08,1.,uB),tl=mix(aP.w,aP.z,lb)+sin(uT*1.15-aP.x*.55+aP.y)*.045*lb;vec3 pos=rX(tl)*(aL+(instanceMatrix*vec4(position,1.)).xyz+aN*sin(uT*1.8+aU.z+aU.y*4.)*.025*aU.y);pos.z+=aU.w*(.72+.28*lb);pos.y+=.35-aP.x*.18;vE=clamp(max(smoothstep(.55,1.,abs(aU.x)),smoothstep(.68,1.,aU.y)),0.,1.);vS=smoothstep(.35,1.,sin(uT*2.4-aU.y*5.5-aP.x*.9+aP.y*2.))*(.6+.4*sin(uT*3.5+aU.z));vL=aP.x/4.;gl_Position=projectionMatrix*modelViewMatrix*vec4(rY(aP.y)*pos,1.);}`,fragmentShader:`uniform sampler2D uM;varying vec2 vUv;varying float vE,vS,vL;void main(){vec4 t=texture2D(uM,vUv);if(t.a<.08)discard;vec3 c=mix(mix(vec3(.78,.04,.36),vec3(1.,.22,.58),vL*.75+.25),vec3(1.,.62,.84),vE*.82);c=mix(c,vec3(1.,.92,.97),vS*.65);gl_FragColor=vec4(c*(1.15+vE*.85+vS*.95),t.a);}`,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
+const inst=new THREE.InstancedMesh(pGeo,pMat,total);mats.forEach((m,i)=>inst.setMatrixAt(i,m));flower.add(inst);
+const center=new THREE.Group();center.position.set(0,1.4,0);scene.add(center);
+const l1=new THREE.PointLight(0xff2a85,14,14);l1.position.set(0,1.6,0);scene.add(l1);const l2=new THREE.DirectionalLight(0xff66b2,2.5);l2.position.set(4,8,5);scene.add(l2);
+let diana=null;new FontLoader().load(U+'/examples/fonts/gentilis_bold.typeface.json',f=>{const tg=new TextGeometry('Diana',{font:f,size:0.88,height:0.24,curveSegments:14,bevelEnabled:true,bevelThickness:0.04,bevelSize:0.028,bevelSegments:5});tg.center();diana=new THREE.Mesh(tg,new THREE.MeshPhysicalMaterial({color:0xffffff,emissive:0xff3b94,emissiveIntensity:1.5,roughness:0.14,metalness:0.3,clearcoat:1}));diana.rotation.x=-0.25;center.add(diana);});
+const spGeo=new THREE.BufferGeometry(),spPos=new Float32Array(500*3);for(let i=0;i<500;i++){const r=1.5+Math.random()*10,a=Math.random()*6.28;spPos.set([Math.cos(a)*r,(Math.random()-0.2)*9,Math.sin(a)*r],i*3);}spGeo.setAttribute('position',new THREE.BufferAttribute(spPos,3));
+const pts=new THREE.Points(spGeo,new THREE.PointsMaterial({color:0xff77bb,size:0.13,transparent:true,opacity:0.85,blending:THREE.AdditiveBlending}));scene.add(pts);
+let started=false,startTime=0;const clock=new THREE.Clock();
+document.getElementById('startBtn').addEventListener('click',()=>{started=true;startTime=clock.getElapsedTime();document.getElementById('intro').classList.add('hide');document.body.classList.add('go');window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('success');});
+function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime(),since=started?Math.max(0,t-startTime):0,b=started?(1-Math.pow(1-Math.min(since/4.2,1),3)):0;pMat.uniforms.uT.value=t;pMat.uniforms.uB.value=b;cores.forEach(m=>{const d=m.userData,lb=THREE.MathUtils.smoothstep(b,(4-d.li)*0.08,1),tl=THREE.MathUtils.lerp(d.b,d.o,lb)+Math.sin(t*1.15-d.li*0.55+d.ang)*0.045*lb,dr=d.r*(0.72+0.28*lb);m.position.set(Math.sin(d.ang)*dr,d.y,Math.cos(d.ang)*dr);m.rotation.set(0,d.ang,0);m.rotateX(tl);});flower.rotation.y=t*0.14;if(diana){center.position.y=1.25+b*0.35+Math.sin(t*1.6)*0.08;diana.rotation.y=THREE.MathUtils.lerp(diana.rotation.y,Math.atan2(camera.position.x,camera.position.z),0.06);}const arr=pts.geometry.attributes.position.array;for(let i=1;i<arr.length;i+=3){arr[i]+=0.012;if(arr[i]>6.5)arr[i]=-2;}pts.geometry.attributes.position.needsUpdate=true;controls.autoRotate=true;controls.autoRotateSpeed=0.6;controls.update();composer.render();}
+animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight);});
+</script>
+</body>
+</html>
