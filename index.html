@@ -30,6 +30,18 @@ body.go #tw,body.go #bh{opacity:1}
 </div>
 <div id="tw">Каждый лепесток шепчет о любви к тебе...</div>
 <div id="bh">Коснись и вращай • Для Дианы</div>
+<script>
+const im = document.createElement('script');
+im.type = 'importmap';
+im.textContent = JSON.stringify({
+  imports: {
+    three: ['https://cdn', 'jsdelivr', 'net'].join('.') + '/npm/three@0.160.0/build/three.module.js'
+  }
+});
+document.head.appendChild(im);
+</script>
+
+
 <script type="module">
   let started=false,startTime=0;
 document.getElementById('startBtn').onclick=()=>{started=true;startTime=performance.now()/1000;document.getElementById('intro').classList.add('hide');document.body.classList.add('go');};
