@@ -7,44 +7,26 @@
 <script src="https://telegram.org"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{background:#030305;overflow:hidden;display:flex;justify-content:center;align-items:center;height:100vh;width:100vw;font-family:'Courier New',monospace}
+body{background:#020204;overflow:hidden;display:flex;justify-content:center;align-items:center;height:100vh;width:100vw;font-family:'Courier New',monospace}
 canvas{display:block}
 .bottom-label{
-  position:absolute;
-  bottom:8%;
-  left:50%;
-  transform:translateX(-50%);
-  z-index:10;
-  color:#ffffff;
-  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
-  font-size:17px;
-  font-weight:500;
-  letter-spacing:0.5px;
-  white-space:nowrap;
-  cursor:pointer;
-  padding:10px 22px;
-  border-radius:30px;
-  background:rgba(255,42,109,0.12);
-  border:1px solid rgba(255,150,185,0.45);
-  text-shadow:0 0 10px #ff2a6d,0 0 20px #ff2a6d;
-  box-shadow:0 0 18px rgba(255,42,109,0.3);
-  animation:glow 2.2s infinite ease-in-out;
+  position:absolute;bottom:7%;left:50%;transform:translateX(-50%);z-index:10;
+  color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  font-size:17px;font-weight:500;letter-spacing:.5px;white-space:nowrap;cursor:pointer;
+  padding:10px 22px;border-radius:30px;background:rgba(255,42,109,.12);
+  border:1px solid rgba(255,150,185,.45);text-shadow:0 0 10px #ff2a6d,0 0 20px #ff2a6d;
+  box-shadow:0 0 18px rgba(255,42,109,.3);animation:glow 2.2s infinite ease-in-out;
 }
 @keyframes glow{
-  0%,100%{transform:translateX(-50%) scale(1);box-shadow:0 0 15px rgba(255,42,109,0.3)}
-  50%{transform:translateX(-50%) scale(1.04);box-shadow:0 0 28px rgba(255,120,165,0.65)}
+  0%,100%{transform:translateX(-50%) scale(1);box-shadow:0 0 15px rgba(255,42,109,.3)}
+  50%{transform:translateX(-50%) scale(1.04);box-shadow:0 0 28px rgba(255,120,165,.65)}
 }
 .heart{
-  position:absolute;
-  color:#ff4d88;
-  font-size:18px;
-  pointer-events:none;
-  z-index:15;
-  text-shadow:0 0 8px #fff,0 0 14px #ff2a6d;
-  animation:flyUp 2.2s ease-out forwards;
+  position:absolute;color:#ff4d88;font-size:18px;pointer-events:none;z-index:15;
+  text-shadow:0 0 8px #fff,0 0 14px #ff2a6d;animation:flyUp 2.2s ease-out forwards;
 }
 @keyframes flyUp{
-  0%{opacity:1;transform:translateY(0) scale(0.7)}
+  0%{opacity:1;transform:translateY(0) scale(.7)}
   100%{opacity:0;transform:translateY(-260px) scale(1.4)}
 }
 </style>
@@ -55,11 +37,11 @@ canvas{display:block}
 
 <script>
 const tg=window.Telegram?.WebApp;
-if(tg){tg.ready();tg.expand();tg.setHeaderColor('#030305');tg.setBackgroundColor('#030305')}
+if(tg){tg.ready();tg.expand();tg.setHeaderColor('#020204');tg.setBackgroundColor('#020204')}
 
 const c=document.getElementById('c'),ctx=c.getContext('2d');
 const PHRASE="Диана*я*люблю*тебя*";
-const CW=6.5,CH=10.2;
+const CW=6.2,CH=9.6;
 let cols=0,rows=0,zBuf,chBuf,colBuf;
 const t0=performance.now();
 
@@ -73,7 +55,6 @@ function resize(){
 }
 addEventListener('resize',resize);resize();
 
-// Эффект сердечек при нажатии на надпись "Я люблю тебя, нажми сюда"
 document.getElementById('loveBtn').onclick=()=>{
   tg?.HapticFeedback?.notificationOccurred('success');
   for(let i=0;i<14;i++){
@@ -82,7 +63,7 @@ document.getElementById('loveBtn').onclick=()=>{
     h.textContent=i%2===0?'❤️':'🤍';
     h.style.left=(20+Math.random()*60)+'%';
     h.style.bottom=(10+Math.random()*12)+'%';
-    h.style.animationDelay=(Math.random()*0.4)+'s';
+    h.style.animationDelay=(Math.random()*.4)+'s';
     document.body.appendChild(h);
     setTimeout(()=>h.remove(),2600);
   }
@@ -91,53 +72,58 @@ document.getElementById('loveBtn').onclick=()=>{
 function mix(a,b,t){return a*(1-t)+b*t}
 function ease(x){x=Math.min(1,Math.max(0,x));return 1-Math.pow(1-x,3)}
 
+// 3 яруса как в bloom.py: внутренний (7 лепестков), средний (7), внешний (8)
 const LAYERS=[
-  {k:5,len:0.56,wScale:0.24},
-  {k:5,len:0.78,wScale:0.27},
-  {k:5,len:0.98,wScale:0.30}
+  {k:7,len:0.52,w:0.20,off:0.0},
+  {k:7,len:0.78,w:0.26,off:0.45},
+  {k:8,len:1.02,w:0.31,off:0.9}
 ];
 
 function render(now){
   const t=(now-t0)/1000;
-  const b=ease((t-0.2)/4.3)+Math.sin(t*1.3)*0.02*ease(t/2);
-  const rot=t*0.22;
+  const b=ease((t-0.3)/4.3)+Math.sin(t*1.2)*0.015*ease(t/2);
+  const rot=t*0.18;
 
   zBuf.fill(-999);chBuf.fill(' ');
-  const scale=Math.min(innerWidth,innerHeight)*0.49;
-  const cx=cols/2,cy=rows*0.46;
+  const scale=Math.min(innerWidth,innerHeight)*0.47;
+  const cx=cols/2,cy=rows*0.45;
 
-  const lx=0.25,ly=-0.55,lz=0.80,ll=Math.hypot(lx,ly,lz);
+  // Свет сверху-слева, как в оригинальном шейдере
+  const lx=-0.3,ly=-0.7,lz=0.65,ll=Math.hypot(lx,ly,lz);
 
   LAYERS.forEach((L,layer)=>{
     const k=L.k;
-    const tilt=mix(0.08,0.45+layer*0.24,b);
-    const curl=(0.16+layer*0.10)*b;
+    const tilt=mix(0.06,0.28+layer*0.24,b);
+    const curl=(0.22+layer*0.16)*b;
 
     for(let i=0;i<k;i++){
-      const phi=(2*Math.PI*i)/k+layer*0.07+rot;
+      const phi=(2*Math.PI*i)/k+layer*0.07+L.off+rot;
       const cosP=Math.cos(phi),sinP=Math.sin(phi);
 
-      for(let iu=0;iu<=48;iu++){
-        const u=iu/48;
-        const width=L.len*L.wScale*Math.pow(Math.sin(Math.PI*u),0.85);
+      for(let iu=0;iu<=44;iu++){
+        const u=iu/44;
+        // Форма лепестка из оригинала: length * sin(pi * u) ** 0.75
+        const width=L.len*L.w*Math.pow(Math.sin(Math.PI*u),0.75);
         const a=tilt+curl*u*u;
-        const r=u*L.len*(0.30+0.70*b);
+        const r=u*L.len*(0.28+0.72*b);
 
-        for(let iv=0;iv<=32;iv++){
-          const v=(iv/32)*2-1;
+        for(let iv=0;iv<=28;iv++){
+          const v=(iv/28)*2-1; // -1..1 поперек лепестка
 
-          const cup=(v*v)*0.06*(1-u*0.3);
-          const locR=r*Math.sin(a*1.35)+cup;
-          const locY=-r*Math.cos(a*1.35)*0.55;
+          // Чашеобразный изгиб каждого лепестка + подворот кончика
+          const cup=(v*v)*0.11*(1-u*0.25);
+          const locR=r*Math.sin(a*1.32)+cup;
+          const locY=-r*Math.cos(a*1.32)*0.72+(u*u*0.14*b);
           const locS=v*width;
 
           const x=locR*cosP-locS*sinP;
           const z0=locR*sinP+locS*cosP;
 
-          const y=locY*0.30-z0*0.95;
-          const z=locY*0.95+z0*0.30;
+          // Наклон 55° (вид сверху-сбоку 3/4, как на фото из TikTok!)
+          const y=locY*0.57-z0*0.82;
+          const z=locY*0.82+z0*0.57;
 
-          const persp=3.5/(3.5-z);
+          const persp=3.2/(3.2-z);
           const sx=Math.floor(cx+(x*scale*persp)/CW);
           const sy=Math.floor(cy+(y*scale*persp)/CH);
 
@@ -146,28 +132,30 @@ function render(now){
             if(z>zBuf[idx]){
               zBuf[idx]=z;
 
-              const nx=cosP*0.4-v*sinP*0.5;
-              const ny=-0.65+u*0.35;
-              const nz=sinP*0.4+v*cosP*0.5+0.65;
+              // Реальная нормаль поверхности лепестка для объемных теней
+              const nx=cosP*Math.sin(a)-v*sinP*0.75;
+              const ny=-Math.cos(a)*0.85+u*0.3;
+              const nz=sinP*Math.sin(a)+v*cosP*0.75+0.45;
               const nLen=Math.hypot(nx,ny,nz);
 
               const diffuse=Math.max(0,(nx*lx+ny*ly+nz*lz)/(nLen*ll));
-              const rim=Math.pow(Math.abs(ny/nLen),2)*0.45;
+              const rim=Math.pow(Math.abs(ny/nLen),2)*0.38;
 
-              // Усиленный белый блик как на скриншоте из TikTok для четкости букв
-              const midVein=Math.pow(1-Math.abs(v),1.5)*0.65*Math.sin(u*Math.PI);
-              const edgeGlow=Math.pow(Math.abs(v),4.0)*0.42+Math.pow(u,3.8)*0.48;
-              const depthShade=0.18+0.82*Math.pow(u,0.68);
+              // Яркий светлый контур по краям каждого лепестка + глубокая тень у основания
+              const edgeRim=Math.pow(Math.abs(v),3.2)*0.52+Math.pow(u,4.2)*0.45;
+              const innerDark=Math.pow(u,1.15)*(0.38+0.62*(layer/2));
 
-              const br=Math.min(1.45,Math.max(0.06,(diffuse*0.72+rim+midVein+edgeGlow)*depthShade*(0.68+layer*0.22)));
+              const br=Math.min(1.4,Math.max(0.04,(diffuse*0.62+rim+edgeRim)*innerDark));
 
-              // Плавный переход от малиново-розового к чисто-белому на светлых зонах
-              const whiteHot=Math.pow(Math.max(0,br-0.48)/0.85,1.25);
-              const rCol=Math.min(255,Math.floor(55+200*Math.min(1,br)));
-              const gCol=Math.min(255,Math.floor(8+110*Math.pow(Math.min(1,br),1.9)+175*whiteHot));
-              const bCol=Math.min(255,Math.floor(24+135*Math.pow(Math.min(1,br),1.6)+145*whiteHot));
+              // Текст течет ВДОЛЬ каждого лепестка (u и v), чтобы лепестки читались отдельно!
+              const charPos=Math.floor(iu*0.75+iv*1.1+i*3+layer*5)%PHRASE.length;
+              chBuf[idx]=PHRASE[charPos];
 
-              chBuf[idx]=PHRASE[(sx+sy*7)%PHRASE.length];
+              // Палитра оригинала: темно-бордовый внутри -> малиновый -> яркий бело-розовый на краях
+              const whiteHot=Math.pow(Math.max(0,br-0.55)/0.85,1.3);
+              const rCol=Math.min(255,Math.floor(35+220*Math.min(1,br)));
+              const gCol=Math.min(255,Math.floor(3+95*Math.pow(Math.min(1,br),2.1)+185*whiteHot));
+              const bCol=Math.min(255,Math.floor(16+125*Math.pow(Math.min(1,br),1.7)+165*whiteHot));
               colBuf[idx]=`rgb(${rCol},${gCol},${bCol})`;
             }
           }
@@ -176,8 +164,8 @@ function render(now){
     }
   });
 
-  ctx.fillStyle='#030305';ctx.fillRect(0,0,innerWidth,innerHeight);
-  ctx.font='bold 9.8px "Courier New",monospace';ctx.textBaseline='top';
+  ctx.fillStyle='#020204';ctx.fillRect(0,0,innerWidth,innerHeight);
+  ctx.font='bold 9.5px "Courier New",monospace';ctx.textBaseline='top';
   for(let r=0;r<rows;r++){
     for(let cl=0;cl<cols;cl++){
       const idx=r*cols+cl;
