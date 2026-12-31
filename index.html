@@ -3,139 +3,165 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>Для Дианы ❤️</title>
+<title>Диана ❤️ Я люблю тебя</title>
 <script src="https://telegram.org"></script>
 <style>
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:#020204;overflow:hidden;display:flex;justify-content:center;align-items:center;height:100vh;width:100vw;font-family:'Courier New',monospace}
-canvas{display:block}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{width:100%;height:100%;background:#040206;overflow:hidden;display:flex;justify-content:center;align-items:center;font-family:'Courier New',monospace}
+canvas{display:block;width:100vw;height:100vh}
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
-
+<canvas id="scene"></canvas>
 <script>
 const tg=window.Telegram?.WebApp;
-if(tg){tg.ready();tg.expand();tg.setHeaderColor('#020204');tg.setBackgroundColor('#020204')}
+if(tg){tg.ready();tg.expand();tg.setHeaderColor('#040206');tg.setBackgroundColor('#040206')}
 
-const c=document.getElementById('c'),ctx=c.getContext('2d');
-const PHRASE="Диана*я*люблю*тебя*";
-const CW=6.5,CH=10.2;
-let cols=0,rows=0,zBuf,chBuf,colBuf;
-const t0=performance.now();
+const canvas=document.getElementById('scene');
+const ctx=canvas.getContext('2d');
+const PHRASE=Array.from("Диана*я*люблю*тебя*❤️*");
 
-function resize(){
-  const dpr=window.devicePixelRatio||1;
-  c.width=innerWidth*dpr;c.height=innerHeight*dpr;
-  c.style.width=innerWidth+'px';c.style.height=innerHeight+'px';
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-  cols=Math.floor(innerWidth/CW);rows=Math.floor(innerHeight/CH);
-  zBuf=new Float32Array(cols*rows);chBuf=new Array(cols*rows);colBuf=new Array(cols*rows);
+let width=0,height=0,dpr=1,cellW=7,cellH=11,cols=0,rows=0;
+let textMask=null,glowMask=null,particles=[],ripples=[];
+
+function buildTextMask(){
+  cellW=Math.max(5.2,Math.min(8.5,window.innerWidth/62));
+  cellH=cellW*1.48;
+  cols=Math.floor(width/cellW);
+  rows=Math.floor(height/cellH);
+  textMask=new Float32Array(cols*rows);
+  glowMask=new Float32Array(cols*rows);
+
+  const off=document.createElement('canvas');
+  off.width=cols;off.height=rows;
+  const octx=off.getContext('2d');
+  octx.fillStyle='#000';octx.fillRect(0,0,cols,rows);
+
+  let fs=Math.floor(cols*0.30);
+  octx.font=`900 ${fs}px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif`;
+  while(octx.measureText('ДИАНА').width>cols*0.88&&fs>10){
+    fs--;
+    octx.font=`900 ${fs}px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif`;
+  }
+  octx.textAlign='center';octx.textBaseline='middle';
+  octx.shadowColor='#fff';octx.shadowBlur=Math.max(2,cols*0.045);
+  octx.fillStyle='#fff';octx.fillText('ДИАНА',cols/2,rows*0.48);
+  octx.shadowBlur=0;octx.fillText('ДИАНА',cols/2,rows*0.48);
+
+  const data=octx.getImageData(0,0,cols,rows).data;
+  for(let i=0;i<cols*rows;i++){
+    const b=data[i*4]/255;
+    if(b>0.42)textMask[i]=Math.min(1,(b-0.35)/0.65);
+    else if(b>0.05)glowMask[i]=b/0.42;
+  }
 }
-addEventListener('resize',resize);resize();
 
-function mix(a,b,t){return a*(1-t)+b*t}
-function ease(x){x=Math.min(1,Math.max(0,x));return 1-Math.pow(1-x,3)}
+function initParticles(){
+  particles=Array.from({length:48},(_,i)=>({
+    x:Math.random()*width,y:Math.random()*height,
+    vx:(Math.random()-0.5)*0.35,vy:-0.25-Math.random()*0.55,
+    size:10+Math.random()*10,alpha:0.15+Math.random()*0.45,
+    phase:Math.random()*Math.PI*2,isHeart:i%3===0
+  }));
+}
+function resize(){
+  dpr=window.devicePixelRatio||1;
+  width=window.innerWidth;height=window.innerHeight;
+  canvas.width=width*dpr;canvas.height=height*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  buildTextMask();
+  if(!particles.length)initParticles();
+}
+window.addEventListener('resize',resize);resize();
 
-// 3 яруса широких лепестков (по 5 в каждом), образующих плотную объемную чашу как на фото
-const LAYERS=[
-  {k:5, len:0.65, w:0.44, tiltMax:0.42, curlMax:0.25, off:0.0},
-  {k:5, len:0.88, w:0.46, tiltMax:0.68, curlMax:0.35, off:0.62},
-  {k:5, len:1.08, w:0.48, tiltMax:0.92, curlMax:0.45, off:0.15}
-];
+canvas.addEventListener('pointerdown',(e)=>{
+  ripples.push({x:e.clientX,y:e.clientY,radius:0,alpha:1.0});
+  tg?.HapticFeedback?.impactOccurred('light');
+});
+
+const startTime=performance.now();
 
 function render(now){
-  const t=(now-t0)/1000;
-  // Формула раскрытия из bloom.py: ease((t - 0.7) / 4.3)
-  const b=ease((t-0.3)/4.3)+Math.sin(t*1.2)*0.015*ease(t/2);
-  const rot=t*0.16;
+  const t=(now-startTime)/1000;
+  const easeReveal=1-Math.pow(1-Math.min(1,t/2.2),3);
 
-  zBuf.fill(-999);chBuf.fill(' ');
-  const scale=Math.min(innerWidth,innerHeight)*0.48;
-  const cx=cols/2,cy=rows*0.48;
+  ctx.fillStyle='#040206';ctx.fillRect(0,0,width,height);
+  const bg=ctx.createRadialGradient(width*0.5,height*0.48,10,width*0.5,height*0.48,Math.max(width,height)*0.55);
+  bg.addColorStop(0,`rgba(255,25,105,${0.14*easeReveal})`);
+  bg.addColorStop(0.5,`rgba(140,10,65,${0.05*easeReveal})`);
+  bg.addColorStop(1,'rgba(4,2,6,0)');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
 
-  // Источник света спереди-справа-сверху (как на скрине из TikTok)
-  const lx=0.45,ly=-0.55,lz=0.70,ll=Math.hypot(lx,ly,lz);
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const p of particles){
+    p.x+=p.vx;p.y+=p.vy;
+    if(p.y<-20){p.y=height+20;p.x=Math.random()*width}
+    if(p.x<-20)p.x=width+20;
+    if(p.x>width+20)p.x=-20;
+    const a=p.alpha*(0.5+0.5*Math.sin(t*2.2+p.phase))*easeReveal;
+    if(p.isHeart){
+      ctx.font=`${Math.floor(p.size)}px sans-serif`;
+      ctx.fillStyle=`rgba(255,65,130,${a})`;
+      ctx.shadowColor='#ff1e6e';ctx.shadowBlur=10;
+      ctx.fillText('♡',p.x,p.y);
+    }else{
+      ctx.beginPath();ctx.arc(p.x,p.y,1.6,0,Math.PI*2);
+      ctx.fillStyle=`rgba(255,190,220,${a})`;
+      ctx.shadowColor='#ff4d94';ctx.shadowBlur=8;ctx.fill();
+    }
+  }
+  ctx.shadowBlur=0;
 
-  LAYERS.forEach((L,layer)=>{
-    const tilt=mix(0.10,L.tiltMax,b);
-    const curl=L.curlMax*b;
+  for(let i=ripples.length-1;i>=0;i--){
+    ripples[i].radius+=6.5;ripples[i].alpha-=0.018;
+    if(ripples[i].alpha<=0)ripples.splice(i,1);
+  }
 
-    for(let i=0;i<L.k;i++){
-      const phi=(2*Math.PI*i)/L.k+layer*0.07+L.off+rot;
-      const cosP=Math.cos(phi),sinP=Math.sin(phi);
+  ctx.font=`bold ${Math.floor(cellH*0.92)}px "Courier New",monospace`;
+  ctx.textAlign='left';ctx.textBaseline='top';
+  const waveX=((t*0.45)%1.6)-0.3;
 
-      for(let iu=0;iu<=52;iu++){
-        const u=iu/52;
-        // Широкий округлый лепесток: sin(pi * u) ** 0.65
-        const width=L.len*L.w*Math.pow(Math.sin(Math.PI*u),0.65);
-        const a=tilt+curl*u*u;
-        const r=u*L.len*(0.28+0.72*b);
+  for(let r=0;r<rows;r++){
+    const py=r*cellH;
+    for(let c=0;c<cols;c++){
+      const idx=r*cols+c,core=textMask[idx],halo=glowMask[idx];
+      if(core<=0&&halo<=0)continue;
+      const px=c*cellW,nx=c/cols,ny=r/rows;
+      if(Math.hypot((nx-0.5)*1.4,ny-0.48)>easeReveal*1.15)continue;
 
-        for(let iv=0;iv<=38;iv++){
-          const v=(iv/38)*2-1; // -1..1 поперек лепестка
+      const wave=Math.max(0,1-Math.abs(nx-waveX)/0.16);
+      let touch=0;
+      for(const rp of ripples){
+        const d=Math.abs(Math.hypot(px-rp.x,py-rp.y)-rp.radius);
+        if(d<35)touch=Math.max(touch,(1-d/35)*rp.alpha);
+      }
+      const pulse=0.88+0.12*Math.sin(t*2.5-nx*4);
+      const ch=PHRASE[(c+r*5)%PHRASE.length];
 
-          // Вогнутая форма лепестка (v^2), создающая глубокую темную тень внутри каждого лепестка
-          const cup=(v*v)*0.22*(1-u*0.15);
-          const locR=r*Math.sin(a*1.32)+cup;
-          const locY=-r*Math.cos(a*1.32)*0.68+(u*u*0.18*b);
-          const locS=v*width;
-
-          const x=locR*cosP-locS*sinP;
-          const z0=locR*sinP+locS*cosP;
-
-          // Наклон 54° (вид сверху-сбоку 3/4, ровно как на скриншоте)
-          const y=locY*0.58-z0*0.81;
-          const z=locY*0.81+z0*0.58;
-
-          const persp=3.1/(3.1-z);
-          const sx=Math.floor(cx+(x*scale*persp)/CW);
-          const sy=Math.floor(cy+(y*scale*persp)/CH);
-
-          if(sx>=0&&sx<cols&&sy>=0&&sy<rows){
-            const idx=sy*cols+sx;
-            if(z>zBuf[idx]){
-              zBuf[idx]=z;
-
-              // Реальная 3D-нормаль вогнутого лепестка: края повернуты к свету, середина уходит в тень
-              const nx=cosP*Math.sin(a)-v*sinP*1.15;
-              const ny=-Math.cos(a)*0.82+u*0.35;
-              const nz=sinP*Math.sin(a)+v*cosP*1.15+0.42;
-              const nLen=Math.hypot(nx,ny,nz);
-
-              const diffuse=Math.max(0,(nx*lx+ny*ly+nz*lz)/(nLen*ll));
-              const rim=Math.pow(Math.abs(ny/nLen),2)*0.35;
-
-              // Темная чаша внутри лепестка и яркая окантовка по краям (эффект со скриншота!)
-              const cupShadow=0.35+0.65*Math.pow(Math.abs(v),1.4);
-              const centerDark=Math.pow(u,1.25)*(0.38+0.62*(layer/2));
-              const edgeRim=Math.pow(Math.abs(v),4.0)*0.45+Math.pow(u,4.2)*0.35;
-
-              const br=Math.min(1.45,Math.max(0.02,(diffuse*0.80+rim+edgeRim)*cupShadow*centerDark));
-
-              // Текст из фразы "Диана*я*люблю*тебя*"
-              chBuf[idx]=PHRASE[(sx+sy*7)%PHRASE.length];
-
-              // Контрастный градиент: черный провал -> темно-бордовый -> малиновый -> бело-розовый
-              const whiteHot=Math.pow(Math.max(0,br-0.55)/0.85,1.25);
-              const rCol=Math.min(255,Math.floor(15+240*Math.min(1,br)));
-              const gCol=Math.min(255,Math.floor(2+85*Math.pow(Math.min(1,br),2.3)+200*whiteHot));
-              const bCol=Math.min(255,Math.floor(8+115*Math.pow(Math.min(1,br),1.9)+180*whiteHot));
-              colBuf[idx]=`rgb(${rCol},${gCol},${bCol})`;
-            }
-          }
-        }
+      if(core>0){
+        const inten=Math.min(1.4,(core*pulse)+wave*0.55+touch*0.65);
+        const wh=Math.pow(Math.max(0,inten-0.45)/0.95,1.3);
+        ctx.shadowColor=inten>0.85?'#ff2a7a':'transparent';
+        ctx.shadowBlur=inten>0.85?12:0;
+        ctx.fillStyle=`rgb(255,${Math.min(255,Math.floor(35+115*inten+125*wh))},${Math.min(255,Math.floor(115+95*inten+95*wh))})`;
+        ctx.fillText(ch,px,py);
+      }else{
+        ctx.shadowBlur=0;
+        ctx.fillStyle=`rgba(255,30,110,${halo*(0.28+wave*0.35+touch*0.4)*pulse})`;
+        ctx.fillText(ch,px,py);
       }
     }
-  });
+  }
+  ctx.shadowBlur=0;
 
-  ctx.fillStyle='#020204';ctx.fillRect(0,0,innerWidth,innerHeight);
-  ctx.font='bold 9.8px "Courier New",monospace';ctx.textBaseline='top';
-  for(let r=0;r<rows;r++){
-    for(let cl=0;cl<cols;cl++){
-      const idx=r*cols+cl;
-      if(zBuf[idx]>-900){ctx.fillStyle=colBuf[idx];ctx.fillText(chBuf[idx],cl*CW,r*CH)}
-    }
+  const subA=Math.max(0,Math.min(1,(t-1.4)/1.2))*(0.75+0.25*Math.sin(t*2));
+  if(subA>0.01){
+    ctx.font=`500 ${Math.max(13,Math.min(18,Math.floor(width*0.042)))}px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif`;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.shadowColor='#ff1e6e';ctx.shadowBlur=14;
+    ctx.fillStyle=`rgba(255,225,238,${subA})`;
+    ctx.fillText('я люблю тебя больше жизни ❤️',width/2,height*0.64);
+    ctx.shadowBlur=0;
   }
   requestAnimationFrame(render);
 }
