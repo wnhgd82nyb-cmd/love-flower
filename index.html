@@ -1,230 +1,148 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>3D Роза — Диана я люблю тебя</title>
-  <style>
-    body {
-      margin: 0;
-      padding: 0;
-      background-color: #000;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-      overflow: hidden;
-      font-family: 'Courier New', Courier, monospace;
-    }
-    pre {
-      font-size: 11px;
-      line-height: 11px;
-      letter-spacing: 1px;
-      user-select: none;
-      margin: 0;
-      font-weight: bold;
-    }
-    @media (max-width: 600px) {
-      pre {
-        font-size: 7.5px;
-        line-height: 7.5px;
-      }
-    }
-  </style>
-</head>
-<body>
-  <pre id="canvas"></pre>
+import math
+import os
+import sys
+import time
 
-  <script>
-    const pre = document.getElementById('canvas');
-    // Твоя точная фраза (с пробелом в конце для плавного повторения)
-    const PHRASE = "диана я люблю тебя "; 
-    
-    const width = 95;
-    const height = 65;
-    let angleY = 0;
+# Текст, из которого строится цветок
+PHRASE = "диана*я*люблю*тебя*"
 
-    const points = [];
+# Настройки экрана (можно уменьшить, если не влезает в окно)
+WIDTH = 80
+HEIGHT = 36
 
-    // 1. Лепестки бутона розы
-    for (let i = 0; i <= 45; i++) {
-      const v = i / 45;
-      for (let j = 0; j <= 115; j++) {
-        const u = (j / 115) * Math.PI * 12;
-        
-        const petalCut = 1 - 0.5 * Math.pow((1.25 * u / Math.PI) % 2 - 1, 2);
-        const r = (0.15 + 0.85 * Math.pow(v, 0.75)) * petalCut * (1 + 0.25 * Math.sin(u * 3));
-        const openAngle = v * 1.15;
-        
-        let x = r * Math.sin(openAngle) * Math.cos(u) * 18;
-        let y = (r * Math.cos(openAngle) * 16) - (v * 6) + 10;
-        let z = r * Math.sin(openAngle) * Math.sin(u) * 18;
+# Цвета в формате ANSI (от темно-бордового к ярко-розовому и белому блику)
+PALETTE = [
+    "\033[38;5;52m",   # Очень темный бордовый (тень)
+    "\033[38;5;88m",   # Темно-красный
+    "\033[38;5;125m",  # Глубокий розовый
+    "\033[38;5;162m",  # Малиновый
+    "\033[38;5;198m",  # Ярко-розовый
+    "\033[38;5;205m",  # Нежно-розовый
+    "\033[38;5;212m",  # Светло-розовый
+    "\033[38;5;219m",  # Почти белый (блик)
+]
+RESET = "\033[0m"
 
-        let nx = Math.sin(openAngle) * Math.cos(u);
-        let ny = Math.cos(openAngle);
-        let nz = Math.sin(openAngle) * Math.sin(u);
 
-        points.push({ x, y, z, nx, ny, nz, type: 'petal' });
-      }
-    }
+def ease(x):
+    x = max(0.0, min(1.0, x))
+    return x * x * (3.0 - 2.0 * x)
 
-    // 2. Чашелистики под бутоном
-    for (let s = 0; s < 5; s++) {
-      const baseAngle = (s / 5) * Math.PI * 2;
-      for (let t = 0; t <= 15; t++) {
-        const frac = t / 15;
-        const spread = 3 + frac * 11;
-        const droop = -2 - Math.pow(frac, 1.5) * 6;
-        
-        for (let w = -2; w <= 2; w++) {
-          const widthOffset = w * (1 - frac) * 0.8;
-          const angle = baseAngle + widthOffset * 0.1;
-          points.push({
-            x: Math.cos(angle) * spread,
-            y: droop,
-            z: Math.sin(angle) * spread,
-            nx: Math.cos(angle),
-            ny: 0.3,
-            nz: Math.sin(angle),
-            type: 'leaf'
-          });
-        }
-      }
-    }
 
-    // 3. Изогнутый стебель и листья сбоку
-    for (let y = -2; y >= -36; y -= 0.45) {
-      const curveX = Math.sin((y + 2) * 0.08) * 3.5;
-      for (let a = 0; a < Math.PI * 2; a += 0.6) {
-        points.push({
-          x: curveX + Math.cos(a) * 1.1,
-          y: y,
-          z: Math.sin(a) * 1.1,
-          nx: Math.cos(a),
-          ny: 0,
-          nz: Math.sin(a),
-          type: 'stem'
-        });
-      }
+def dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
-      if (Math.abs(y + 18) < 0.3) {
-        for (let l = 1; l <= 18; l++) {
-          const lf = l / 18;
-          const leafWidth = Math.sin(lf * Math.PI) * 4.5;
-          for (let lw = -leafWidth; lw <= leafWidth; lw += 0.7) {
-            points.push({
-              x: curveX + l * 0.85,
-              y: y + Math.sin(lf * 2) * 2.5 + lw * 0.2,
-              z: lw,
-              nx: 0.2,
-              ny: 0.8,
-              nz: 0.4,
-              type: 'leaf'
-            });
-          }
-        }
-      }
-    }
 
-    function render() {
-      const zBuffer = new Float32Array(width * height).fill(-Infinity);
-      const charBuffer = new Array(width * height).fill(' ');
-      const colorBuffer = new Array(width * height).fill('');
+def normalize(v):
+    length = math.sqrt(dot(v, v))
+    if length == 0:
+        return (0.0, 0.0, 1.0)
+    return (v[0] / length, v[1] / length, v[2] / length)
 
-      const cosY = Math.cos(angleY);
-      const sinY = Math.sin(angleY);
-      
-      const tiltZ = 0.28;
-      const cosT = Math.cos(tiltZ);
-      const sinT = Math.sin(tiltZ);
 
-      const lx = -0.5, ly = 0.7, lz = 0.8;
-      const lLen = Math.hypot(lx, ly, lz);
+def render(t):
+    # Анимация плавного раскрытия бутона
+    bloom = ease((t - 0.3) / 3.5)
 
-      for (let i = 0; i < points.length; i++) {
-        const p = points[i];
+    # Буферы глубины (Z-buffer) и яркости
+    z_buffer = [[-999.0] * WIDTH for _ in range(HEIGHT)]
+    light_buffer = [[0.0] * WIDTH for _ in range(HEIGHT)]
 
-        let rx = p.x * cosY - p.z * sinY;
-        let rz = p.x * sinY + p.z * cosY;
-        let ry = p.y;
+    # Направление источника света
+    light = normalize((-0.5, -0.7, 0.8))
 
-        let tx = rx * cosT - ry * sinT;
-        let ty = rx * sinT + ry * cosT;
-        let tz = rz;
+    # Параметрическая генерация лепестков розы в 3D
+    num_petals = 26
+    for p in range(num_petals):
+        # Распределение лепестков по золотому углу
+        golden_angle = 2.39996323
+        theta_base = p * golden_angle + t * 0.4  # Медленное вращение
 
-        let rnx = p.nx * cosY - p.nz * sinY;
-        let rnz = p.nx * sinY + p.nz * cosY;
-        let rny = p.ny;
-        let tnx = rnx * cosT - rny * sinT;
-        let tny = rnx * sinT + rny * cosT;
-        let tnz = rnz;
+        # Внутренние лепестки раскрываются позже внешних
+        layer_ratio = p / num_petals
+        open_angle = (0.15 + 0.85 * layer_ratio) * (0.25 + 0.75 * bloom)
+        scale = 0.35 + 0.65 * layer_ratio
 
-        const dist = 65;
-        const scale = dist / (dist - tz);
-        const projX = Math.round(width / 2 + tx * scale * 1.45);
-        const projY = Math.round(height / 2 - ty * scale * 0.85 + 4);
+        # Сетка точек на каждом лепестке
+        for u_step in range(16):
+            u = u_step / 15.0  # От основания к краю лепестка
+            for v_step in range(-10, 11):
+                v = v_step / 10.0  # Ширина лепестка
 
-        if (projX >= 0 && projX < width && projY >= 0 && projY < height) {
-          const idx = projY * width + projX;
-          if (tz > zBuffer[idx]) {
-            zBuffer[idx] = tz;
+                # Форма лепестка (сужается у основания и закругляется на краю)
+                petal_width = math.sin(u * math.pi) * (1.0 - 0.2 * u)
+                phi = v * petal_width * 1.1
 
-            let dot = (tnx * lx + tny * ly + tnz * lz) / lLen;
-            let light = Math.max(0.22, Math.min(1, (dot + 0.65) / 1.4));
+                # Изгиб лепестка при раскрытии
+                r = u * scale * 11.5 * math.sin(open_angle * math.pi * 0.5)
+                curl = math.sin(u * math.pi) * 1.8 * open_angle
 
-            // Чтобы пробелы из фразы не оставляли пустых дырок внутри цветка,
-            // берем только буквы, либо пробел отображаем как легкую точку/букву
-            let charIdx = (projY * 5 + projX) % PHRASE.length;
-            let ch = PHRASE[charIdx];
-            charBuffer[idx] = ch;
+                # Координаты в 3D
+                angle = theta_base + phi
+                x = r * math.cos(angle)
+                z = r * math.sin(angle)
+                y = -u * scale * 8.5 * math.cos(open_angle * math.pi * 0.45) + curl
 
-            if (p.type === 'petal') {
-              const r = Math.round(255 * light);
-              const g = Math.round(35 * Math.pow(light, 2.2));
-              const b = Math.round(65 * Math.pow(light, 2));
-              colorBuffer[idx] = `rgb(${r},${g},${b})`;
-            } else {
-              const r = Math.round(30 * light);
-              const g = Math.round(215 * light);
-              const b = Math.round(80 * light);
-              colorBuffer[idx] = `rgb(${r},${g},${b})`;
-            }
-          }
-        }
-      }
+                # Небольшой наклон цветка к зрителю
+                tilt = 0.45
+                y_rot = y * math.cos(tilt) - z * math.sin(tilt)
+                z_rot = y * math.sin(tilt) + z * math.cos(tilt)
 
-      let html = '';
-      for (let y = 0; y < height; y++) {
-        let currentColor = '';
-        for (let x = 0; x < width; x++) {
-          const idx = y * width + x;
-          const ch = charBuffer[idx];
-          const col = colorBuffer[idx];
-          if (ch === ' ') {
-            if (currentColor !== '') {
-              html += '</span>';
-              currentColor = '';
-            }
-            html += ' ';
-          } else {
-            if (col !== currentColor) {
-              if (currentColor !== '') html += '</span>';
-              html += `<span style="color:${col}">`;
-              currentColor = col;
-            }
-            html += ch;
-          }
-        }
-        if (currentColor !== '') html += '</span>';
-        html += '\n';
-      }
+                # Нормаль поверхности для расчета света
+                nx = math.cos(angle) * math.sin(open_angle) + v * 0.3 * math.sin(angle)
+                nz = math.sin(angle) * math.sin(open_angle) - v * 0.3 * math.cos(angle)
+                ny = -math.cos(open_angle) - u * 0.4
+                normal = normalize((nx, ny, nz))
 
-      pre.innerHTML = html;
-      angleY += 0.025;
-      requestAnimationFrame(render);
-    }
+                # Расчет освещения как в оригинальном коде со скриншота
+                diffuse = max(0.0, dot(normal, light))
+                rim = (1.0 - abs(normal[1])) ** 2 * 0.35
+                brightness = 0.12 + 0.78 * diffuse + rim
 
-    render();
-  </script>
-</body>
-</html>
+                # Проекция 3D на 2D терминал (с учетом пропорций шрифта 2:1)
+                sx = int(WIDTH / 2 + x * 2.1)
+                sy = int(HEIGHT / 2 + y_rot * 1.05 + 2)
+
+                if 0 <= sx < WIDTH and 0 <= sy < HEIGHT:
+                    if z_rot > z_buffer[sy][sx]:
+                        z_buffer[sy][sx] = z_rot
+                        light_buffer[sy][sx] = brightness
+
+    # Сборка кадра из символов фразы
+    output = ["\033[H"]  # Перенос курсора в начало без мерцания
+    phrase_len = len(PHRASE)
+
+    for y in range(HEIGHT):
+        line = []
+        for x in range(WIDTH):
+            if z_buffer[y][x] > -900.0:
+                b = light_buffer[y][x]
+                color_idx = min(len(PALETTE) - 1, int(b * len(PALETTE)))
+                char = PHRASE[(y * WIDTH + x) % phrase_len]
+                line.append(f"{PALETTE[color_idx]}{char}")
+            else:
+                line.append(" ")
+        output.append("".join(line) + RESET)
+
+    sys.stdout.write("\n".join(output))
+    sys.stdout.flush()
+
+
+def main():
+    # Очистка экрана и скрытие курсора
+    os.system("cls" if os.name == "nt" else "clear")
+    sys.stdout.write("\033[?25l")
+    start_time = time.time()
+
+    try:
+        while True:
+            t = time.time() - start_time
+            render(t)
+            time.sleep(0.04)
+    except KeyboardInterrupt:
+        # Возвращаем курсор при выходе (Ctrl+C)
+        sys.stdout.write("\033[?25h\n")
+
+
+if __name__ == "__main__":
+    main()
