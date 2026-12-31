@@ -1,146 +1,253 @@
-"""
-Animated Neon Heart — «Я тебя люблю»
-=====================================
-Красивое анимированное сердце, полностью составленное из слов «я тебя люблю».
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Для Дианы ❤️</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: radial-gradient(circle at center, #1a050d 0%, #050103 100%);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            font-family: 'Georgia', serif;
+            color: #fff;
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        .header-text {
+            position: absolute;
+            top: 5%;
+            z-index: 2;
+            text-align: center;
+            pointer-events: none;
+            animation: fadeIn 3s ease-in-out;
+            padding: 0 15px;
+        }
+        .header-text h1 {
+            font-size: clamp(1.8rem, 4vw, 3rem);
+            color: #ff4d79;
+            text-shadow: 0 0 15px rgba(255, 77, 121, 0.8), 0 0 30px rgba(255, 20, 80, 0.5);
+            letter-spacing: 2px;
+            font-weight: normal;
+        }
+        .header-text p {
+            margin-top: 8px;
+            font-size: clamp(0.9rem, 2vw, 1.2rem);
+            color: #ffb3c6;
+            font-style: italic;
+            opacity: 0.9;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
 
-Запуск:
-    python heart_love.py
+    <div class="header-text">
+        <h1>Я люблю тебя, Диана ❤️</h1>
+        <p>Каждый лепесток этого букета состоит из моих слов для тебя</p>
+    </div>
 
-Требования:
-    pip install pygame
-"""
+    <canvas id="bouquetCanvas"></canvas>
 
-import pygame
-import math
-import random
-import sys
+    <script>
+        const canvas = document.getElementById('bouquetCanvas');
+        const ctx = canvas.getContext('2d');
 
-# ==================== НАСТРОЙКИ ====================
-WIDTH, HEIGHT = 900, 900
-FPS = 60
-BG_COLOR = (5, 0, 10)
+        let width, height;
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
 
-# Неоновые цвета
-COLORS = [
-    (255, 40, 120),   # ярко-розовый
-    (255, 20, 147),   # deep pink
-    (255, 80, 160),   # soft pink
-    (255, 120, 180),  # light pink
-]
+        const phrase = "Я люблю тебя, Диана • ";
+        let progress = 0;
 
-TEXT_WORDS = ["я", "тебя", "люблю"]
-# ===================================================
+        const roses = [
+            { dx: 0,    dy: -80,  scale: 1.15, hue: 345, stemEndX: 0,   stemEndY: 260 },
+            { dx: -95,  dy: -45,  scale: 0.95, hue: 335, stemEndX: -15, stemEndY: 260 },
+            { dx: 95,   dy: -45,  scale: 0.95, hue: 350, stemEndX: 15,  stemEndY: 260 },
+            { dx: -145, dy: 25,   scale: 0.85, hue: 330, stemEndX: -25, stemEndY: 260 },
+            { dx: 145,  dy: 25,   scale: 0.85, hue: 340, stemEndX: 25,  stemEndY: 260 },
+            { dx: -55,  dy: 35,   scale: 0.90, hue: 355, stemEndX: -5,  stemEndY: 260 },
+            { dx: 55,   dy: 35,   scale: 0.90, hue: 338, stemEndX: 5,   stemEndY: 260 }
+        ];
 
-pygame.init()
-screen = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("Я тебя люблю ❤️")
-clock = pygame.time.Clock()
+        const particles = Array.from({ length: 45 }, () => ({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            size: Math.random() * 2.5 + 1,
+            speedY: Math.random() * 0.6 + 0.2,
+            alpha: Math.random() * 0.6 + 0.2
+        }));
+        function drawTextAlongCurve(points, text, fontSize, color, glow = false) {
+            ctx.save();
+            ctx.font = `italic ${fontSize}px Georgia, serif`;
+            ctx.fillStyle = color;
+            if (glow) {
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 8;
+            }
 
-def create_heart_particles(num_particles: int = 2200, scale: float = 15.5):
-    """Генерирует точки в форме сердца"""
-    particles = []
-    for _ in range(num_particles):
-        t = random.uniform(0, 2 * math.pi)
-        
-        # Классическая параметрическая формула сердца
-        x = 16 * (math.sin(t) ** 3)
-        y = -(13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))
-        
-        # Небольшая случайность для более живого вида
-        x += random.uniform(-0.35, 0.35)
-        y += random.uniform(-0.35, 0.35)
-        
-        particles.append({
-            "x": x * scale,
-            "y": y * scale,
-            "word": random.choice(TEXT_WORDS),
-            "phase": random.uniform(0, math.pi * 2),
-            "speed": random.uniform(0.7, 1.5),
-            "size": random.randint(12, 17),
-            "color": random.choice(COLORS),
-            "alpha_offset": random.uniform(0, math.pi * 2)
-        })
-    return particles
+            let charIndex = 0;
+            for (let i = 1; i < points.length; i++) {
+                const p1 = points[i - 1];
+                const p2 = points[i];
+                const dx = p2.x - p1.x;
+                const dy = p2.y - p1.y;
+                const dist = Math.hypot(dx, dy);
+                const angle = Math.atan2(dy, dx);
 
-particles = create_heart_particles()
+                const char = text[charIndex % text.length];
+                const charWidth = ctx.measureText(char).width * 0.85;
 
-def draw_neon_text(surface, text, pos, color, size, intensity=4):
-    """Рисует текст с красивым неоновым свечением"""
-    font = pygame.font.SysFont("Arial", size, bold=True)
-    
-    # Слои свечения (от внешнего к внутреннему)
-    for i in range(intensity, 0, -1):
-        alpha = max(15, 55 // i)
-        glow = font.render(text, True, color)
-        glow.set_alpha(alpha)
-        
-        offsets = [
-            (-i, 0), (i, 0), (0, -i), (0, i),
-            (-i, -i), (i, i), (-i, i), (i, -i)
-        ]
-        for dx, dy in offsets:
-            surface.blit(glow, (pos[0] + dx, pos[1] + dy))
-    
-    # Основной яркий текст
-    main = font.render(text, True, (255, 230, 245))
-    surface.blit(main, pos)
+                if (dist >= charWidth * 0.5) {
+                    ctx.save();
+                    ctx.translate(p1.x, p1.y);
+                    ctx.rotate(angle);
+                    ctx.fillText(char, 0, 0);
+                    ctx.restore();
+                    charIndex++;
+                }
+            }
+            ctx.restore();
+        }
 
-def main():
-    time = 0.0
-    running = True
+        function drawStemAndLeaves(cx, cy, rose, maxT) {
+            const startX = cx + rose.dx;
+            const startY = cy + rose.dy + 20 * rose.scale;
+            const endX = cx + rose.stemEndX;
+            const endY = cy + rose.stemEndY;
+            const ctrlX = cx + rose.dx * 0.6;
+            const ctrlY = (startY + endY) / 2;
 
-    while running:
-        dt = clock.tick(FPS) / 1000.0
-        time += dt
+            const stemPoints = [];
+            const steps = Math.floor(65 * maxT);
+            for (let i = 0; i <= steps; i++) {
+                const t = i / 65;
+                const x = (1 - t) * (1 - t) * startX + 2 * (1 - t) * t * ctrlX + t * t * endX;
+                const y = (1 - t) * (1 - t) * startY + 2 * (1 - t) * t * ctrlY + t * t * endY;
+                stemPoints.push({ x, y });
+            }
 
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                running = False
-            elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    running = False
+            drawTextAlongCurve(stemPoints, "Я люблю тебя, Диана ", 9, "#2ecc71", false);
 
-        screen.fill(BG_COLOR)
+            if (maxT > 0.5) {
+                const leafBase = stemPoints[Math.floor(stemPoints.length * 0.45)];
+                if (leafBase) {
+                    const dir = rose.dx >= 0 ? 1 : -1;
+                    const leafPoints = [];
+                    for (let a = 0; a <= Math.PI * 2; a += 0.15) {
+                        const lx = leafBase.x + dir * (Math.sin(a) * 28 + 18);
+                        const ly = leafBase.y + Math.sin(a * 2) * 10 - 8;
+                        leafPoints.push({ x: lx, y: ly });
+                    }
+                    drawTextAlongCurve(leafPoints, "Диана ", 8, "#27ae60", false);
+                }
+            }
+        }
 
-        # Центр экрана
-        cx, cy = WIDTH // 2, HEIGHT // 2 + 30
+        function drawTextRose(cx, cy, rose, maxT) {
+            const centerX = cx + rose.dx;
+            const centerY = cy + rose.dy;
+            const maxRadius = 68 * rose.scale;
 
-        # Пульсация всего сердца
-        pulse = 1.0 + 0.045 * math.sin(time * 2.2)
+            const layers = [
+                { rMult: 0.35, petals: 3, light: 75, size: 8,  offset: 0.2 },
+                { rMult: 0.65, petals: 5, light: 60, size: 9,  offset: 1.1 },
+                { rMult: 1.00, petals: 7, light: 48, size: 10, offset: 2.4 }
+            ];
 
-        for p in particles:
-            # Лёгкое «дыхание» каждой частицы
-            offset_x = math.sin(time * p["speed"] + p["phase"]) * 2.8
-            offset_y = math.cos(time * p["speed"] * 0.9 + p["phase"]) * 2.2
+            layers.forEach((layer, idx) => {
+                const layerProgress = Math.max(0, Math.min(1, (maxT * 1.4) - idx * 0.2));
+                if (layerProgress <= 0) return;
 
-            x = cx + (p["x"] + offset_x) * pulse
-            y = cy + (p["y"] + offset_y) * pulse
+                const points = [];
+                const totalAngle = Math.PI * 2 * layerProgress;
+                const step = 0.065;
 
-            # Мерцание прозрачности
-            alpha_factor = 0.65 + 0.35 * math.sin(time * 3.0 + p["alpha_offset"])
-            
-            # Размер тоже слегка пульсирует
-            size = int(p["size"] * (0.92 + 0.1 * math.sin(time * 2.5 + p["phase"])))
+                for (let theta = 0; theta <= totalAngle; theta += step) {
+                    const wave = 0.65 + 0.35 * Math.sin(layer.petals * theta + layer.offset);
+                    const r = maxRadius * layer.rMult * wave;
+                    const x = centerX + r * Math.cos(theta);
+                    const y = centerY + r * Math.sin(theta) * 0.88;
+                    points.push({ x, y });
+                }
 
-            draw_neon_text(
-                screen,
-                p["word"],
-                (int(x), int(y)),
-                p["color"],
-                size,
-                intensity=3
-            )
+                const color = `hsl(${rose.hue}, 90%, ${layer.light}%)`;
+                drawTextAlongCurve(points, phrase, layer.size * rose.scale, color, idx === 2);
+            });
+        }
 
-        # Небольшая подпись внизу
-        font_small = pygame.font.SysFont("Arial", 18)
-        label = font_small.render("я тебя люблю", True, (180, 80, 130))
-        label.set_alpha(90)
-        screen.blit(label, (WIDTH // 2 - label.get_width() // 2, HEIGHT - 45))
+        function drawRibbon(cx, cy, maxT) {
+            if (maxT < 0.7) return;
+            const ribbonY = cy + 200;
+            const ribbonPoints = [];
+            for (let t = -Math.PI; t <= Math.PI; t += 0.12) {
+                const scale = 55;
+                const x = cx + (scale * Math.cos(t)) / (1 + Math.sin(t) * Math.sin(t));
+                const y = ribbonY + (scale * Math.sin(t) * Math.cos(t)) / (1 + Math.sin(t) * Math.sin(t));
+                ribbonPoints.push({ x, y });
+            }
+            drawTextAlongCurve(ribbonPoints, "Люблю Диану • ", 10, "#ff8fa3", true);
+        }
 
-        pygame.display.flip()
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
 
-    pygame.quit()
-    sys.exit()
+            particles.forEach(p => {
+                p.y -= p.speedY;
+                if (p.y < 0) {
+                    p.y = height;
+                    p.x = Math.random() * width;
+                }
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 105, 140, ${p.alpha})`;
+                ctx.fill();
+            });
 
-if __name__ == "__main__":
-    main()
+            if (progress < 1) {
+                progress += 0.008;
+            }
+
+            const time = Date.now() * 0.0015;
+            const swayX = Math.sin(time) * 6;
+            const cx = width / 2 + swayX;
+            const cy = height / 2 + 20;
+
+            ctx.save();
+            const screenScale = Math.min(width / 480, height / 650, 1.15);
+            ctx.translate(cx, cy);
+            ctx.scale(screenScale, screenScale);
+            ctx.translate(-cx, -cy);
+
+            roses.forEach(rose => drawStemAndLeaves(cx, cy, rose, progress));
+            drawRibbon(cx, cy, progress);
+            [...roses].reverse().forEach(rose => drawTextRose(cx, cy, rose, progress));
+
+            ctx.restore();
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
