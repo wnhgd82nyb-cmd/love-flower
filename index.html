@@ -1,158 +1,1239 @@
 <!DOCTYPE html>
+
 <html lang="ru">
+
 <head>
+
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
-<title>Диана, я люблю тебя</title>
-<script src="https://telegram.org"></script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+<meta name="theme-color" content="#020203">
+
+<meta name="color-scheme" content="dark">
+
+<title></title>
+
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
 <style>
-*{margin:0;padding:0;box-sizing:border-box}
-html,body{width:100%;height:100%;background:#020203;overflow:hidden;display:flex;justify-content:center;align-items:center;font-family:'Courier New',monospace}
-canvas{display:block}
+
+* {
+
+    margin: 0;
+
+    padding: 0;
+
+    box-sizing: border-box;
+
+}
+
+html, body {
+
+    width: 100%;
+
+    height: 100%;
+
+    overflow: hidden;
+
+    background: #020203;
+
+    overscroll-behavior: none;
+
+}
+
+body {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+}
+
+canvas {
+
+    display: block;
+
+    width: 100%;
+
+    height: 100%;
+
+    background: #020203;
+
+}
+
 </style>
+
 </head>
+
 <body>
-<canvas id="c"></canvas>
+
+<canvas id="flower"></canvas>
+
 <script>
-const tg=window.Telegram?.WebApp;
-if(tg){tg.ready();tg.expand();tg.setHeaderColor('#020203');tg.setBackgroundColor('#020203')}
 
-const c=document.getElementById('c'),ctx=c.getContext('2d',{alpha:false});
-const PHRASE="Диана*я*люблю*тебя*";
-const CHARS=Array.from(PHRASE);
+"use strict";
 
-let CW=6.2,CH=9.8,cols=0,rows=0,zBuf,chBuf,colBuf;
+// ========================================
 
-function resize(){
-  const dpr=window.devicePixelRatio||1;
-  c.width=innerWidth*dpr;c.height=innerHeight*dpr;
-  c.style.width=innerWidth+'px';c.style.height=innerHeight+'px';
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-  CW=Math.max(5.4,Math.min(6.8,innerWidth/64));
-  CH=CW*1.56;
-  cols=Math.floor(innerWidth/CW);
-  rows=Math.floor(innerHeight/CH);
-  zBuf=new Float32Array(cols*rows);
-  chBuf=new Uint16Array(cols*rows);
-  colBuf=new Array(cols*rows);
+// TELEGRAM MINI APP
+
+// ========================================
+
+const tg = window.Telegram?.WebApp;
+
+if (tg) {
+
+    tg.ready();
+
+    tg.expand();
+
+    tg.setHeaderColor("#020203");
+
+    tg.setBackgroundColor("#020203");
+
 }
-addEventListener('resize',resize);resize();
 
-function mix(a,b,t){return a*(1-t)+b*t}
-function ease(x){x=Math.min(1,Math.max(0,x));return 1-Math.pow(1-x,3)}
+// ========================================
 
-// 4 яруса перекрывающихся лепестков как в bloom.py (k=5, сдвиг 0.07 и разный наклон/изгиб)
-const LAYERS=[
-  {k:5, len:0.54, w:0.42, tilt0:0.12, tilt1:0.36, curl:0.25, off:0.15},
-  {k:5, len:0.74, w:0.45, tilt0:0.18, tilt1:0.58, curl:0.38, off:0.72},
-  {k:5, len:0.92, w:0.48, tilt0:0.24, tilt1:0.82, curl:0.52, off:0.28},
-  {k:6, len:1.08, w:0.50, tilt0:0.30, tilt1:1.05, curl:0.65, off:0.85}
-];
+// CONFIGURATION
 
-const lx=0.42,ly=-0.52,lz=0.74,ll=Math.hypot(lx,ly,lz);
-const t0=performance.now();
+// ========================================
 
-function render(now){
-  const t=(now-t0)/1000;
-  // Формула раскрытия со скрина: bloom = ease((t - 0.7) / 4.3)
-  const b=ease((t-0.3)/4.3)+Math.sin(t*1.25)*0.015*ease(t/2);
-  const rot=t*0.14;
+const canvas = document.getElementById("flower");
 
-  zBuf.fill(-999);chBuf.fill(0);
-  const scale=Math.min(innerWidth,innerHeight)*0.50;
-  const cx=cols*0.5,cy=rows*0.49;
+const ctx = canvas.getContext("2d", {
 
-  for(let layer=0;layer<LAYERS.length;layer++){
-    const L=LAYERS[layer];
-    const tilt=mix(L.tilt0,L.tilt1,b);
-    const curlAmt=L.curl*b;
+    alpha: false,
 
-    for(let i=0;i<L.k;i++){
-      // Формула угла со скрина: phi = 2 * math.pi * i / k + layer * 0.07
-      const phi=(2*Math.PI*i)/L.k+layer*0.07+L.off+rot;
-      const cosP=Math.cos(phi),sinP=Math.sin(phi);
+    desynchronized: true
 
-      for(let iu=1;iu<=60;iu++){
-        const u=iu/60;
-        // Формула ширины со скрина: width = length * math.sin(math.pi * u) ** 0.75
-        const width=L.len*L.w*Math.pow(Math.sin(Math.PI*u),0.75);
-        // Формула изгиба со скрина: a = tilt + curl(layer, bloom) * u * u
-        const a=tilt+curlAmt*u*u;
-        const r=(0.06+u*L.len)*(0.28+0.72*b);
+});
 
-        for(let iv=0;iv<=44;iv++){
-          const v=(iv/44)*2-1;
+const PHRASE = "Диана*я*люблю*тебя*";
 
-          // Складка лепестка "лодочкой" (v^2) + волнистость края, как на фото
-          const wave=Math.sin(v*Math.PI*1.5)*0.03*u;
-          const cup=(v*v)*0.22*Math.sin(Math.PI*u)*(0.4+0.6*b)+wave;
+const CONFIG = {
 
-          const rad=r*Math.sin(a*1.38)+cup;
-          const yLoc=-r*Math.cos(a*1.38)*0.76+(u*u*0.16*b);
-          const sLoc=v*width;
+    fontSize: 10,
 
-          const x=rad*cosP-sLoc*sinP;
-          const z0=rad*sinP+sLoc*cosP;
+    fontFamily: "Courier New",
 
-          // Наклон к зрителю 54° (вид 3/4 сверху, точно как на фото из TikTok)
-          const y=yLoc*0.58-z0*0.81;
-          const z=yLoc*0.81+z0*0.58;
+    fontWeight: "bold",
 
-          const persp=3.1/(3.1-z);
-          const sx=Math.floor(cx+(x*scale*persp)/CW);
-          const sy=Math.floor(cy+(y*scale*persp)/CH);
+    layers: 4,
 
-          if(sx>=0&&sx<cols&&sy>=0&&sy<rows){
-            const idx=sy*cols+sx;
-            if(z>zBuf[idx]){
-              zBuf[idx]=z;
+    petals: 5,
 
-              // Нормаль складки лепестка для глубоких теней в углублениях и белых бликов на гребнях
-              const nx=cosP*Math.sin(a)-v*sinP*1.25;
-              const ny=-Math.cos(a)*0.82+u*0.35;
-              const nz=sinP*Math.sin(a)+v*cosP*1.25+0.42;
-              const nLen=Math.hypot(nx,ny,nz)||1;
+    cameraAngle: 0.94,
 
-              // Строки со скрина: diffuse = max(0.0, dot(normal, light)) и rim = abs(normal.y) ** 2 * 0.35
-              const diffuse=Math.max(0,(nx*lx+ny*ly+nz*lz)/(nLen*ll));
-              const rim=Math.pow(Math.abs(ny/nLen),2)*0.35;
+    cameraDistance: 5.2,
 
-              const cupDark=0.28+0.72*Math.pow(Math.abs(v),1.25);
-              const depthAO=Math.pow(u,1.25)*(0.35+0.65*(layer/3));
-              const edgeGlow=Math.pow(Math.abs(v),3.6)*0.45+Math.pow(u,4.2)*0.35;
+    bloomDuration: 4.3,
 
-              const br=Math.min(1.55,Math.max(0.02,(diffuse*0.85+rim+edgeGlow)*cupDark*depthAO));
+    bloomDelay: 0.3,
 
-              chBuf[idx]=((sx+sy*7)%CHARS.length)+1;
+    rotationSpeed: 0.075,
 
-              // Палитра оригинала: черный провал -> темно-бордовый -> малиновый -> яркий бело-розовый
-              const whiteHot=Math.pow(Math.max(0,br-0.46)/0.85,1.15);
-              const rCol=Math.min(255,Math.floor(14+241*Math.min(1,br)));
-              const gCol=Math.min(255,Math.floor(2+88*Math.pow(Math.min(1,br),2.2)+220*whiteHot));
-              const bCol=Math.min(255,Math.floor(8+118*Math.pow(Math.min(1,br),1.8)+205*whiteHot));
-              colBuf[idx]=`rgb(${rCol},${gCol},${bCol})`;
+    breathingSpeed: 1.15,
+
+    detail: 0.035,
+
+    background: "#020203"
+
+};
+
+let W = 0;
+
+let H = 0;
+
+let DPR = 1;
+
+let columns = 0;
+
+let rows = 0;
+
+let charWidth = 6;
+
+let charHeight = 10;
+
+let characterMap = [];
+
+let startTime = performance.now();
+
+let bloom = 0;
+
+let rotation = 0;
+
+const PI = Math.PI;
+
+const TAU = PI * 2;
+
+// ========================================
+
+// MATH
+
+// ========================================
+
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+const mix = (a, b, t) => a + (b - a) * t;
+
+const smoothstep = (a, b, x) => {
+
+    const t = clamp((x - a) / (b - a), 0, 1);
+
+    return t * t * (3 - 2 * t);
+
+};
+
+const ease = x => {
+
+    x = clamp(x, 0, 1);
+
+    return 1 - Math.pow(1 - x, 3);
+
+};
+
+function length3(v) {
+
+    return Math.sqrt(
+
+        v.x * v.x +
+
+        v.y * v.y +
+
+        v.z * v.z
+
+    );
+
+}
+
+function normalize(v) {
+
+    const l = length3(v) || 1;
+
+    return {
+
+        x: v.x / l,
+
+        y: v.y / l,
+
+        z: v.z / l
+
+    };
+
+}
+
+function dot(a, b) {
+
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+
+}
+
+function cross(a, b) {
+
+    return {
+
+        x: a.y * b.z - a.z * b.y,
+
+        y: a.z * b.x - a.x * b.z,
+
+        z: a.x * b.y - a.y * b.x
+
+    };
+
+}
+
+// ========================================
+
+// RESIZE
+
+// ========================================
+
+function resize() {
+
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+    W = window.innerWidth;
+
+    H = window.innerHeight;
+
+    canvas.width = Math.round(W * DPR);
+
+    canvas.height = Math.round(H * DPR);
+
+    canvas.style.width = W + "px";
+
+    canvas.style.height = H + "px";
+
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    ctx.fillStyle = CONFIG.background;
+
+    ctx.fillRect(0, 0, W, H);
+
+    charWidth = CONFIG.fontSize * 0.6;
+
+    charHeight = CONFIG.fontSize;
+
+    columns = Math.ceil(W / charWidth);
+
+    rows = Math.ceil(H / charHeight);
+
+    characterMap = [];
+
+    for (let i = 0; i < columns * rows; i++) {
+
+        characterMap.push(PHRASE[i % PHRASE.length]);
+
+    }
+
+}
+
+window.addEventListener("resize", resize);
+
+resize();
+
+// ========================================
+
+// 3D FLOWER GEOMETRY
+
+// ========================================
+
+function curl(layer, b) {
+
+    return 0.10 + layer * 0.065 + b * 0.12;
+
+}
+
+function petalPoint(u, v, layer, angle, b, breathing) {
+
+    const length = 0.77 + layer * 0.045;
+
+    const width =
+
+        length * Math.pow(Math.sin(PI * u), 0.75);
+
+    const tilt = mix(
+
+        0.06,
+
+        0.30 + layer * 0.21,
+
+        ease(b)
+
+    );
+
+    const a = tilt + curl(layer, b) * u * u;
+
+    // Лодочная вогнутость лепестка
+
+    const concavity = 0.19 * v * v;
+
+    const edgeCurl =
+
+        0.10 * Math.pow(Math.abs(v), 2.4);
+
+    const side = width * v;
+
+    const outward = a * u * u;
+
+    const vertical =
+
+        Math.sin(PI * u) * 0.12
+
+        - concavity * Math.sin(PI * u)
+
+        + edgeCurl
+
+        + outward * 0.26;
+
+    const radial =
+
+        0.14 +
+
+        u * length +
+
+        outward * 0.45;
+
+    let x = radial;
+
+    let y = side;
+
+    let z = vertical;
+
+    // Небольшое изменение формы при дыхании
+
+    z += breathing * Math.sin(PI * u) * 0.025;
+
+    // Поворот лепестка вокруг оси цветка
+
+    const ca = Math.cos(angle);
+
+    const sa = Math.sin(angle);
+
+    const rx = x * ca - y * sa;
+
+    const ry = x * sa + y * ca;
+
+    return {
+
+        x: rx,
+
+        y: ry,
+
+        z: z + layer * 0.015
+
+    };
+
+}
+
+// ========================================
+
+// FLOWER SURFACE
+
+// ========================================
+
+function getSurfaceNormal(u, v, layer, angle, b, breathing) {
+
+    const e = 0.0015;
+
+    const p = petalPoint(u, v, layer, angle, b, breathing);
+
+    const pu = petalPoint(
+
+        clamp(u + e, 0, 1),
+
+        v,
+
+        layer,
+
+        angle,
+
+        b,
+
+        breathing
+
+    );
+
+    const pv = petalPoint(
+
+        u,
+
+        clamp(v + e, -1, 1),
+
+        layer,
+
+        angle,
+
+        b,
+
+        breathing
+
+    );
+
+    const du = {
+
+        x: pu.x - p.x,
+
+        y: pu.y - p.y,
+
+        z: pu.z - p.z
+
+    };
+
+    const dv = {
+
+        x: pv.x - p.x,
+
+        y: pv.y - p.y,
+
+        z: pv.z - p.z
+
+    };
+
+    let n = normalize(cross(du, dv));
+
+    // Коррекция направления нормали
+
+    if (n.z < 0) {
+
+        n = {
+
+            x: -n.x,
+
+            y: -n.y,
+
+            z: -n.z
+
+        };
+
+    }
+
+    return n;
+
+}
+
+// ========================================
+
+// CAMERA
+
+// ========================================
+
+function transformPoint(p, angle) {
+
+    const ca = Math.cos(angle);
+
+    const sa = Math.sin(angle);
+
+    const x = p.x * ca - p.y * sa;
+
+    const y = p.x * sa + p.y * ca;
+
+    // Наклон камеры
+
+    const tilt = CONFIG.cameraAngle;
+
+    const cy = Math.cos(tilt);
+
+    const sy = Math.sin(tilt);
+
+    return {
+
+        x: x,
+
+        y: y * cy - p.z * sy,
+
+        z: y * sy + p.z * cy
+
+    };
+
+}
+
+function project(p) {
+
+    const focal = Math.min(W, H) * 0.73;
+
+    const z = CONFIG.cameraDistance - p.z;
+
+    const perspective = focal / Math.max(0.5, z);
+
+    return {
+
+        x: W * 0.5 + p.x * perspective,
+
+        y: H * 0.50 - p.y * perspective,
+
+        depth: z
+
+    };
+
+}
+
+// ========================================
+
+// LIGHTING
+
+// ========================================
+
+const LIGHT = normalize({
+
+    x: -0.45,
+
+    y: 0.72,
+
+    z: 0.90
+
+});
+
+function shade(normal, u, v, layer, b) {
+
+    const diffuse = Math.max(
+
+        0,
+
+        dot(normal, LIGHT)
+
+    );
+
+    const rim = Math.pow(
+
+        Math.abs(normal.y),
+
+        2
+
+    ) * 0.35;
+
+    // Тени в чаше цветка
+
+    const centerShadow =
+
+        (1 - smoothstep(0.05, 0.55, u))
+
+        * 0.85;
+
+    // Глубокие тени в ложбинках
+
+    const valley =
+
+        Math.pow(1 - Math.abs(v), 2) * 0.18;
+
+    const cavity =
+
+        Math.max(0, -normal.z) * 0.75;
+
+    let intensity =
+
+        0.08 +
+
+        diffuse * 0.88 +
+
+        rim;
+
+    intensity -= centerShadow * 0.55;
+
+    intensity -= valley * 0.55;
+
+    intensity -= cavity * 0.25;
+
+    intensity = clamp(intensity, 0.015, 1);
+
+    // Цветовая палитра
+
+    const shadow = [25, 3, 12];
+
+    const darkPink = [105, 5, 38];
+
+    const pink = [220, 15, 105];
+
+    const bright = [255, 115, 175];
+
+    const white = [255, 235, 245];
+
+    let color;
+
+    if (intensity < 0.25) {
+
+        color = interpolateColor(
+
+            shadow,
+
+            darkPink,
+
+            intensity / 0.25
+
+        );
+
+    } else if (intensity < 0.55) {
+
+        color = interpolateColor(
+
+            darkPink,
+
+            pink,
+
+            (intensity - 0.25) / 0.30
+
+        );
+
+    } else if (intensity < 0.82) {
+
+        color = interpolateColor(
+
+            pink,
+
+            bright,
+
+            (intensity - 0.55) / 0.27
+
+        );
+
+    } else {
+
+        color = interpolateColor(
+
+            bright,
+
+            white,
+
+            (intensity - 0.82) / 0.18
+
+        );
+
+    }
+
+    return {
+
+        r: color[0],
+
+        g: color[1],
+
+        b: color[2],
+
+        intensity
+
+    };
+
+}
+
+function interpolateColor(a, b, t) {
+
+    t = clamp(t, 0, 1);
+
+    return [
+
+        mix(a[0], b[0], t),
+
+        mix(a[1], b[1], t),
+
+        mix(a[2], b[2], t)
+
+    ];
+
+}
+
+// ========================================
+
+// Z BUFFER
+
+// ========================================
+
+let zBuffer = new Float32Array(0);
+
+let colorBuffer = [];
+
+let visibleBuffer = new Uint8Array(0);
+
+function clearBuffers() {
+
+    const size = columns * rows;
+
+    if (zBuffer.length !== size) {
+
+        zBuffer = new Float32Array(size);
+
+        colorBuffer = new Array(size);
+
+        visibleBuffer = new Uint8Array(size);
+
+    }
+
+    zBuffer.fill(-Infinity);
+
+    visibleBuffer.fill(0);
+
+}
+
+// ========================================
+
+// RASTERIZATION
+
+// ========================================
+
+function writePixel(x, y, depth, color) {
+
+    const cx = Math.floor(x / charWidth);
+
+    const cy = Math.floor(y / charHeight);
+
+    if (
+
+        cx < 0 || cx >= columns ||
+
+        cy < 0 || cy >= rows
+
+    ) return;
+
+    const index = cy * columns + cx;
+
+    if (depth <= zBuffer[index]) return;
+
+    zBuffer[index] = depth;
+
+    colorBuffer[index] = color;
+
+    visibleBuffer[index] = 1;
+
+}
+
+function renderPetal(layer, petalIndex, b, breathing, angleOffset) {
+
+    const layerOffset = layer * 0.07;
+
+    const angle =
+
+        petalIndex * TAU / CONFIG.petals +
+
+        layerOffset +
+
+        angleOffset;
+
+    // Сетка с высокой плотностью
+
+    const stepsU = 48;
+
+    const stepsV = 24;
+
+    for (let iu = 0; iu < stepsU; iu++) {
+
+        const u = iu / stepsU;
+
+        for (let iv = 0; iv < stepsV; iv++) {
+
+            const v = -1 + 2 * iv / stepsV;
+
+            const point = petalPoint(
+
+                u,
+
+                v,
+
+                layer,
+
+                angle,
+
+                b,
+
+                breathing
+
+            );
+
+            const world = transformPoint(
+
+                point,
+
+                rotation
+
+            );
+
+            const screen = project(world);
+
+            const normal = getSurfaceNormal(
+
+                u,
+
+                v,
+
+                layer,
+
+                angle,
+
+                b,
+
+                breathing
+
+            );
+
+            const light = shade(
+
+                normal,
+
+                u,
+
+                v,
+
+                layer,
+
+                b
+
+            );
+
+            // Скрытая глубина задних поверхностей
+
+            const color = light;
+
+            // Заполнение области между точками
+
+            const px = screen.x;
+
+            const py = screen.y;
+
+            writePixel(
+
+                px,
+
+                py,
+
+                -screen.depth,
+
+                color
+
+            );
+
+            // Дополнительное заполнение сетки
+
+            const nextU = petalPoint(
+
+                Math.min(1, u + 1 / stepsU),
+
+                v,
+
+                layer,
+
+                angle,
+
+                b,
+
+                breathing
+
+            );
+
+            const nextV = petalPoint(
+
+                u,
+
+                Math.min(1, v + 2 / stepsV),
+
+                layer,
+
+                angle,
+
+                b,
+
+                breathing
+
+            );
+
+            const sU = project(
+
+                transformPoint(nextU, rotation)
+
+            );
+
+            const sV = project(
+
+                transformPoint(nextV, rotation)
+
+            );
+
+            const dx = sU.x - px;
+
+            const dy = sU.y - py;
+
+            const ex = sV.x - px;
+
+            const ey = sV.y - py;
+
+            const subdivisions = 2;
+
+            for (let a = 0; a <= subdivisions; a++) {
+
+                for (let c = 0; c <= subdivisions; c++) {
+
+                    const fx = a / subdivisions;
+
+                    const fy = c / subdivisions;
+
+                    writePixel(
+
+                        px + dx * fx + ex * fy,
+
+                        py + dy * fx + ey * fy,
+
+                        -screen.depth,
+
+                        color
+
+                    );
+
+                }
+
             }
-          }
+
         }
-      }
-    }
-  }
 
-  ctx.fillStyle='#020203';ctx.fillRect(0,0,innerWidth,innerHeight);
-  ctx.font=`bold ${Math.floor(CH*0.94)}px "Courier New",monospace`;
-  ctx.textAlign='left';ctx.textBaseline='top';
-
-  for(let r=0;r<rows;r++){
-    const py=r*CH;
-    for(let cl=0;cl<cols;cl++){
-      const idx=r*cols+cl;
-      const code=charBufferCode=chBuf[idx];
-      if(code>0){ctx.fillStyle=colBuf[idx];ctx.fillText(CHARS[code-1],cl*CW,py)}
     }
-  }
-  requestAnimationFrame(render);
+
 }
-requestAnimationFrame(render);
+
+// ========================================
+
+// BUD CORE
+
+// ========================================
+
+function renderCore(b) {
+
+    const radius = mix(0.10, 0.28, b);
+
+    const steps = 180;
+
+    for (let i = 0; i < steps; i++) {
+
+        const angle = TAU * i / steps;
+
+        for (let j = 0; j < 18; j++) {
+
+            const r = radius * j / 18;
+
+            const p = {
+
+                x: Math.cos(angle) * r,
+
+                y: Math.sin(angle) * r,
+
+                z: 0.03 + r * 0.2
+
+            };
+
+            const world = transformPoint(
+
+                p,
+
+                rotation
+
+            );
+
+            const screen = project(world);
+
+            const intensity = 0.06 + b * 0.16;
+
+            writePixel(
+
+                screen.x,
+
+                screen.y,
+
+                -screen.depth,
+
+                {
+
+                    r: 25 + intensity * 35,
+
+                    g: 3,
+
+                    b: 12 + intensity * 20,
+
+                    intensity
+
+                }
+
+            );
+
+        }
+
+    }
+
+}
+
+// ========================================
+
+// ASCII SHADER
+
+// ========================================
+
+function getCharacter(intensity, x, y, color) {
+
+    const shades = ".,:;!*+%#@";
+
+    const noise =
+
+        Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+
+    const variation = noise - Math.floor(noise);
+
+    const value = clamp(
+
+        intensity + (variation - 0.5) * 0.055,
+
+        0,
+
+        1
+
+    );
+
+    const index = Math.floor(
+
+        value * (shades.length - 1)
+
+    );
+
+    return PHRASE[
+
+        (x * 7 + y * 13 + index) % PHRASE.length
+
+    ];
+
+}
+
+function drawASCII() {
+
+    ctx.fillStyle = CONFIG.background;
+
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.font =
+
+        `${CONFIG.fontWeight} ${CONFIG.fontSize}px ${CONFIG.fontFamily}`;
+
+    ctx.textBaseline = "top";
+
+    for (let y = 0; y < rows; y++) {
+
+        for (let x = 0; x < columns; x++) {
+
+            const index = y * columns + x;
+
+            if (!visibleBuffer[index]) continue;
+
+            const color = colorBuffer[index];
+
+            const char = getCharacter(
+
+                color.intensity,
+
+                x,
+
+                y,
+
+                color
+
+            );
+
+            const alpha = clamp(
+
+                0.45 + color.intensity * 0.65,
+
+                0.45,
+
+                1
+
+            );
+
+            ctx.fillStyle =
+
+                `rgba(${Math.round(color.r)},` +
+
+                `${Math.round(color.g)},` +
+
+                `${Math.round(color.b)},${alpha})`;
+
+            ctx.fillText(
+
+                char,
+
+                x * charWidth,
+
+                y * charHeight
+
+            );
+
+        }
+
+    }
+
+}
+
+// ========================================
+
+// MAIN FLOWER RENDER
+
+// ========================================
+
+function renderFlower(b, time) {
+
+    clearBuffers();
+
+    const breathing =
+
+        Math.sin(time * CONFIG.breathingSpeed) * 0.5 + 0.5;
+
+    const breatheAmount =
+
+        (b > 0.98 ? breathing : 0) * 0.045;
+
+    const angleOffset = 0.12;
+
+    // Задние ярусы сначала, передние затем.
+
+    // Z-buffer самостоятельно определяет видимость.
+
+    for (let layer = 0; layer < CONFIG.layers; layer++) {
+
+        for (
+
+            let petal = 0;
+
+            petal < CONFIG.petals;
+
+            petal++
+
+        ) {
+
+            renderPetal(
+
+                layer,
+
+                petal,
+
+                b,
+
+                breatheAmount,
+
+                angleOffset
+
+            );
+
+        }
+
+    }
+
+    renderCore(b);
+
+    drawASCII();
+
+}
+
+// ========================================
+
+// ANIMATION LOOP
+
+// ========================================
+
+function animate(now) {
+
+    const elapsed = (now - startTime) / 1000;
+
+    // Плавное раскрытие
+
+    bloom = ease(
+
+        (elapsed - CONFIG.bloomDelay) /
+
+        CONFIG.bloomDuration
+
+    );
+
+    // Медленное вращение
+
+    rotation =
+
+        elapsed * CONFIG.rotationSpeed;
+
+    renderFlower(
+
+        bloom,
+
+        elapsed
+
+    );
+
+    requestAnimationFrame(animate);
+
+}
+
+// ========================================
+
+// START
+
+// ========================================
+
+requestAnimationFrame(animate);
+
 </script>
+
 </body>
+
 </html>
