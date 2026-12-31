@@ -1,314 +1,158 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Диана, я люблю тебя</title>
-    <script src="https://telegram.org"></script>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            user-select: none;
-            -webkit-tap-highlight-color: transparent;
-        }
-        html, body {
-            width: 100%;
-            height: 100%;
-            background-color: #020203;
-            overflow: hidden;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            font-family: 'Courier New', Courier, monospace;
-        }
-        canvas {
-            display: block;
-            width: 100vw;
-            height: 100vh;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>Диана, я люблю тебя</title>
+<script src="https://telegram.org"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;background:#020203;overflow:hidden;display:flex;justify-content:center;align-items:center;font-family:'Courier New',monospace}
+canvas{display:block}
+</style>
 </head>
 <body>
-    <canvas id="canvas"></canvas>
+<canvas id="c"></canvas>
+<script>
+const tg=window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();tg.setHeaderColor('#020203');tg.setBackgroundColor('#020203')}
 
-    <script>
-        // Инициализация Telegram Mini App
-        const tg = window.Telegram && window.Telegram.WebApp;
-        if (tg) {
-            tg.ready();
-            tg.expand();
-            tg.setHeaderColor('#020203');
-            tg.setBackgroundColor('#020203');
-        }
+const c=document.getElementById('c'),ctx=c.getContext('2d',{alpha:false});
+const PHRASE="Диана*я*люблю*тебя*";
+const CHARS=Array.from(PHRASE);
 
-        const canvas = document.getElementById('canvas');
-        const ctx = canvas.getContext('2d', { alpha: false });
+let CW=6.2,CH=9.8,cols=0,rows=0,zBuf,chBuf,colBuf;
 
-        // Фраза для заполнения лепестков
-        const PHRASE = "Диана*я*люблю*тебя*";
-        const CHARS = Array.from(PHRASE);
+function resize(){
+  const dpr=window.devicePixelRatio||1;
+  c.width=innerWidth*dpr;c.height=innerHeight*dpr;
+  c.style.width=innerWidth+'px';c.style.height=innerHeight+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  CW=Math.max(5.4,Math.min(6.8,innerWidth/64));
+  CH=CW*1.56;
+  cols=Math.floor(innerWidth/CW);
+  rows=Math.floor(innerHeight/CH);
+  zBuf=new Float32Array(cols*rows);
+  chBuf=new Uint16Array(cols*rows);
+  colBuf=new Array(cols*rows);
+}
+addEventListener('resize',resize);resize();
 
-        // Параметры терминальной сетки
-        let CELL_W = 6.4;
-        let CELL_H = 10.2;
-        let cols = 0;
-        let rows = 0;
-        let zBuffer = null;
-        let charBuffer = null;
-        let colorBuffer = null;
+function mix(a,b,t){return a*(1-t)+b*t}
+function ease(x){x=Math.min(1,Math.max(0,x));return 1-Math.pow(1-x,3)}
 
-        function resize() {
-            const dpr = window.devicePixelRatio || 1;
-            const w = window.innerWidth;
-            const h = window.innerHeight;
+// 4 яруса перекрывающихся лепестков как в bloom.py (k=5, сдвиг 0.07 и разный наклон/изгиб)
+const LAYERS=[
+  {k:5, len:0.54, w:0.42, tilt0:0.12, tilt1:0.36, curl:0.25, off:0.15},
+  {k:5, len:0.74, w:0.45, tilt0:0.18, tilt1:0.58, curl:0.38, off:0.72},
+  {k:5, len:0.92, w:0.48, tilt0:0.24, tilt1:0.82, curl:0.52, off:0.28},
+  {k:6, len:1.08, w:0.50, tilt0:0.30, tilt1:1.05, curl:0.65, off:0.85}
+];
 
-            canvas.width = w * dpr;
-            canvas.height = h * dpr;
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+const lx=0.42,ly=-0.52,lz=0.74,ll=Math.hypot(lx,ly,lz);
+const t0=performance.now();
 
-            // Адаптивный размер шрифта под ширину экрана телефона
-            CELL_W = Math.max(5.5, Math.min(7.2, w / 62));
-            CELL_H = CELL_W * 1.56;
+function render(now){
+  const t=(now-t0)/1000;
+  // Формула раскрытия со скрина: bloom = ease((t - 0.7) / 4.3)
+  const b=ease((t-0.3)/4.3)+Math.sin(t*1.25)*0.015*ease(t/2);
+  const rot=t*0.14;
 
-            cols = Math.floor(w / CELL_W);
-            rows = Math.floor(h / CELL_H);
+  zBuf.fill(-999);chBuf.fill(0);
+  const scale=Math.min(innerWidth,innerHeight)*0.50;
+  const cx=cols*0.5,cy=rows*0.49;
 
-            const total = cols * rows;
-            zBuffer = new Float32Array(total);
-            charBuffer = new Uint16Array(total);
-            colorBuffer = new Array(total);
-        }
+  for(let layer=0;layer<LAYERS.length;layer++){
+    const L=LAYERS[layer];
+    const tilt=mix(L.tilt0,L.tilt1,b);
+    const curlAmt=L.curl*b;
 
-        window.addEventListener('resize', resize);
-        resize();
+    for(let i=0;i<L.k;i++){
+      // Формула угла со скрина: phi = 2 * math.pi * i / k + layer * 0.07
+      const phi=(2*Math.PI*i)/L.k+layer*0.07+L.off+rot;
+      const cosP=Math.cos(phi),sinP=Math.sin(phi);
 
-        // Математические функции из bloom.py
-        function mix(a, b, t) {
-            return a * (1.0 - t) + b * t;
-        }
+      for(let iu=1;iu<=60;iu++){
+        const u=iu/60;
+        // Формула ширины со скрина: width = length * math.sin(math.pi * u) ** 0.75
+        const width=L.len*L.w*Math.pow(Math.sin(Math.PI*u),0.75);
+        // Формула изгиба со скрина: a = tilt + curl(layer, bloom) * u * u
+        const a=tilt+curlAmt*u*u;
+        const r=(0.06+u*L.len)*(0.28+0.72*b);
 
-        function clamp(x, minVal, maxVal) {
-            return Math.max(minVal, Math.min(maxVal, x));
-        }
+        for(let iv=0;iv<=44;iv++){
+          const v=(iv/44)*2-1;
 
-        function ease(x) {
-            const t = clamp(x, 0.0, 1.0);
-            return 1.0 - Math.pow(1.0 - t, 3.0);
-        }
+          // Складка лепестка "лодочкой" (v^2) + волнистость края, как на фото
+          const wave=Math.sin(v*Math.PI*1.5)*0.03*u;
+          const cup=(v*v)*0.22*Math.sin(Math.PI*u)*(0.4+0.6*b)+wave;
 
-        function curl(layer, bloom) {
-            return (0.28 + layer * 0.14) * bloom;
-        }
+          const rad=r*Math.sin(a*1.38)+cup;
+          const yLoc=-r*Math.cos(a*1.38)*0.76+(u*u*0.16*b);
+          const sLoc=v*width;
 
-        // Векторная математика для точного расчета нормалей и освещения
-        function normalize(vx, vy, vz) {
-            const len = Math.hypot(vx, vy, vz) || 1.0;
-            return [vx / len, vy / len, vz / len];
-        }
+          const x=rad*cosP-sLoc*sinP;
+          const z0=rad*sinP+sLoc*cosP;
 
-        function cross(ax, ay, az, bx, by, bz) {
-            return [
-                ay * bz - az * by,
-                az * bx - ax * bz,
-                ax * by - ay * bx
-            ];
-        }
+          // Наклон к зрителю 54° (вид 3/4 сверху, точно как на фото из TikTok)
+          const y=yLoc*0.58-z0*0.81;
+          const z=yLoc*0.81+z0*0.58;
 
-        function dot(ax, ay, az, bx, by, bz) {
-            return ax * bx + ay * by + az * bz;
-        }
-        // Вычисление точной 3D-координаты точки (u, v) на лепестке в слое layer
-        function evalPetalPoint(u, v, layer, phi, bloom, length) {
-            // Формула наклона из bloom.py: tilt = mix(0.06, 0.30 + layer * 0.21, ease(bloom))
-            const tilt = mix(0.08, 0.32 + layer * 0.22, bloom);
-            // Формула изгиба из bloom.py: a = tilt + curl(layer, bloom) * u * u
-            const a = tilt + curl(layer, bloom) * u * u;
+          const persp=3.1/(3.1-z);
+          const sx=Math.floor(cx+(x*scale*persp)/CW);
+          const sy=Math.floor(cy+(y*scale*persp)/CH);
 
-            // Формула ширины из bloom.py: width = length * math.sin(math.pi * u) ** 0.75
-            const width = length * 0.42 * Math.pow(Math.sin(Math.PI * u), 0.75);
+          if(sx>=0&&sx<cols&&sy>=0&&sy<rows){
+            const idx=sy*cols+sx;
+            if(z>zBuf[idx]){
+              zBuf[idx]=z;
 
-            // Радиус от центра бутона и высота подъема
-            const r = (0.08 + u * length) * (0.25 + 0.75 * bloom);
+              // Нормаль складки лепестка для глубоких теней в углублениях и белых бликов на гребнях
+              const nx=cosP*Math.sin(a)-v*sinP*1.25;
+              const ny=-Math.cos(a)*0.82+u*0.35;
+              const nz=sinP*Math.sin(a)+v*cosP*1.25+0.42;
+              const nLen=Math.hypot(nx,ny,nz)||1;
 
-            // Вогнутость лепестка "лодочкой" (v^2) для создания объемных складок и теней
-            const cupDepth = (v * v) * 0.16 * Math.sin(Math.PI * u) * (0.4 + 0.6 * bloom);
+              // Строки со скрина: diffuse = max(0.0, dot(normal, light)) и rim = abs(normal.y) ** 2 * 0.35
+              const diffuse=Math.max(0,(nx*lx+ny*ly+nz*lz)/(nLen*ll));
+              const rim=Math.pow(Math.abs(ny/nLen),2)*0.35;
 
-            // Координаты в локальной системе лепестка
-            const rad = r * Math.sin(a * 1.38) + cupDepth;
-            const yLocal = -r * Math.cos(a * 1.38) * 0.78 + (u * u * 0.15 * bloom);
-            const sLocal = v * width;
+              const cupDark=0.28+0.72*Math.pow(Math.abs(v),1.25);
+              const depthAO=Math.pow(u,1.25)*(0.35+0.65*(layer/3));
+              const edgeGlow=Math.pow(Math.abs(v),3.6)*0.45+Math.pow(u,4.2)*0.35;
 
-            // Поворот лепестка вокруг вертикальной оси цветка на угол phi
-            const cosP = Math.cos(phi);
-            const sinP = Math.sin(phi);
+              const br=Math.min(1.55,Math.max(0.02,(diffuse*0.85+rim+edgeGlow)*cupDark*depthAO));
 
-            const x = rad * cosP - sLocal * sinP;
-            const z = rad * sinP + sLocal * cosP;
-            const y = yLocal;
+              chBuf[idx]=((sx+sy*7)%CHARS.length)+1;
 
-            return [x, y, z];
-        }
-
-        // Поворот всего цветка в 3D-пространстве (наклон к зрителю как на скриншоте)
-        function transformCamera(x, y, z, rotY, camPitch) {
-            // Медленное вращение вокруг своей оси
-            const cY = Math.cos(rotY);
-            const sY = Math.sin(rotY);
-            const x1 = x * cY - z * sY;
-            const z1 = x * sY + z * cY;
-            const y1 = y;
-
-            // Наклон к камере (вид сверху-сбоку под углом ~56 градусов)
-            const cX = Math.cos(camPitch);
-            const sX = Math.sin(camPitch);
-            const y2 = y1 * cX - z1 * sX;
-            const z2 = y1 * sX + z1 * cX;
-
-            return [x1, y2, z2];
-        }
-
-        // Конфигурация 4 ярусов лепестков (по 5 в каждом, как в bloom.py)
-        const LAYERS = [
-            { k: 5, length: 0.56, phaseOffset: 0.00 },
-            { k: 5, length: 0.76, phaseOffset: 0.58 },
-            { k: 5, length: 0.94, phaseOffset: 0.18 },
-            { k: 5, length: 1.10, phaseOffset: 0.76 }
-        ];
-
-        // Направление источника света (справа-сверху-спереди, как на фото из TikTok)
-        const LIGHT_DIR = normalize(0.48, -0.52, 0.71);
-
-        const startTime = performance.now();
-
-        function render(now) {
-            const t = (now - startTime) / 1000.0;
-
-            // Плавное распускание за 4.3 секунды + легкое живое дыхание
-            const rawBloom = (t - 0.3) / 4.3;
-            const b = ease(rawBloom) + Math.sin(t * 1.35) * 0.018 * ease(t / 2.5);
-
-            const rotY = t * 0.16;
-            const camPitch = 0.96; // ~55 градусов наклона к зрителю
-
-            // Очистка буферов кадра
-            zBuffer.fill(-999.0);
-            charBuffer.fill(0);
-
-            const w = window.innerWidth;
-            const h = window.innerHeight;
-            const scale = Math.min(w, h) * 0.49;
-            const centerX = cols * 0.5;
-            const centerY = rows * 0.49;
-
-            // Высокая плотность сетки точек на каждом лепестке для идеально гладких границ
-            const uSteps = 76;
-            const vSteps = 54;
-            const eps = 0.015;
-
-            for (let layer = 0; layer < LAYERS.length; layer++) {
-                const L = LAYERS[layer];
-                const k = L.k;
-
-                for (let i = 0; i < k; i++) {
-                    // Формула угла из bloom.py: phi = 2 * math.pi * i / k + layer * 0.07
-                    const phi = (2.0 * Math.PI * i) / k + layer * 0.07 + L.phaseOffset;
-
-                    for (let iu = 1; iu <= uSteps; iu++) {
-                        const u = iu / uSteps;
-
-                        for (let iv = 0; iv <= vSteps; iv++) {
-                            const v = (iv / vSteps) * 2.0 - 1.0;
-
-                            // Основная точка и две соседние для точного расчета 3D-нормали поверхности
-                            const p0 = evalPetalPoint(u, v, layer, phi, b, L.length);
-                            const pu = evalPetalPoint(Math.min(1.0, u + eps), v, layer, phi, b, L.length);
-                            const pv = evalPetalPoint(u, Math.min(1.0, v + eps), layer, phi, b, L.length);
-
-                            const t0 = transformCamera(p0[0], p0[1], p0[2], rotY, camPitch);
-                            const tu = transformCamera(pu[0], pu[1], pu[2], rotY, camPitch);
-                            const tv = transformCamera(pv[0], pv[1], pv[2], rotY, camPitch);
-
-                            // Векторное произведение касательных дает истинную нормаль лепестка
-                            const dux = tu[0] - t0[0], duy = tu[1] - t0[1], duz = tu[2] - t0[2];
-                            const dvx = tv[0] - t0[0], dvy = tv[1] - t0[1], dvz = tv[2] - t0[2];
-                            const rawN = cross(dux, duy, duz, dvx, dvy, dvz);
-                            const normal = normalize(rawN[0], rawN[1], rawN[2]);
-
-                            // Если нормаль смотрит от камеры — инвертируем для двустороннего освещения лепестка
-                            const nz = normal[2] < 0 ? -normal[2] : normal[2];
-                            const nx = normal[2] < 0 ? -normal[0] : normal[0];
-                            const ny = normal[2] < 0 ? -normal[1] : normal[1];
-
-                            // Перспективная проекция 3D -> 2D сетка символов
-                            const camDist = 3.1;
-                            const persp = camDist / (camDist - t0[2]);
-
-                            const sx = Math.floor(centerX + (t0[0] * scale * persp) / CELL_W);
-                            const sy = Math.floor(centerY + (t0[1] * scale * persp) / CELL_H);
-
-                            if (sx >= 0 && sx < cols && sy >= 0 && sy < rows) {
-                                const idx = sy * cols + sx;
-
-                                if (t0[2] > zBuffer[idx]) {
-                                    zBuffer[idx] = t0[2];
-
-                                    // Точные формулы освещения из bloom.py со скриншота:
-                                    // diffuse = max(0.0, dot(normal, light))
-                                    // rim = abs(normal.y) ** 2 * 0.35
-                                    const diffuse = Math.max(0.0, dot(nx, ny, nz, LIGHT_DIR[0], LIGHT_DIR[1], LIGHT_DIR[2]));
-                                    const rim = Math.pow(Math.abs(ny), 2.0) * 0.35;
-
-                                    // Затенение глубины чаши (Ambient Occlusion) + подсветка кромки лепестка
-                                    const cupShadow = Math.pow(u, 1.25) * (0.35 + 0.65 * (layer / (LAYERS.length - 1)));
-                                    const edgeRim = Math.pow(Math.abs(v), 3.6) * 0.42 + Math.pow(u, 4.5) * 0.35;
-
-                                    const lightVal = (diffuse * 0.85 + rim + edgeRim) * cupShadow;
-                                    const br = clamp(lightVal, 0.02, 1.55);
-
-                                    // Непрерывный поток символов фразы "Диана*я*люблю*тебя*"
-                                    const charIndex = (sx + sy * 7) % CHARS.length;
-                                    charBuffer[idx] = charIndex + 1;
-
-                                    // Палитра: черный провал -> темно-бордовый -> малиновый -> яркий бело-розовый
-                                    const whiteHot = Math.pow(clamp((br - 0.48) / 0.85, 0.0, 1.0), 1.15);
-                                    const rCol = Math.min(255, Math.floor(14 + 241 * Math.min(1.0, br)));
-                                    const gCol = Math.min(255, Math.floor(2 + 88 * Math.pow(Math.min(1.0, br), 2.2) + 215 * whiteHot));
-                                    const bCol = Math.min(255, Math.floor(8 + 118 * Math.pow(Math.min(1.0, br), 1.8) + 200 * whiteHot));
-
-                                    colorBuffer[idx] = `rgb(${rCol},${gCol},${bCol})`;
-                                }
-                            }
-                        }
-                    }
-                }
+              // Палитра оригинала: черный провал -> темно-бордовый -> малиновый -> яркий бело-розовый
+              const whiteHot=Math.pow(Math.max(0,br-0.46)/0.85,1.15);
+              const rCol=Math.min(255,Math.floor(14+241*Math.min(1,br)));
+              const gCol=Math.min(255,Math.floor(2+88*Math.pow(Math.min(1,br),2.2)+220*whiteHot));
+              const bCol=Math.min(255,Math.floor(8+118*Math.pow(Math.min(1,br),1.8)+205*whiteHot));
+              colBuf[idx]=`rgb(${rCol},${gCol},${bCol})`;
             }
-            // Отрисовка итоговой ASCII-матрицы на экран
-            ctx.fillStyle = '#020203';
-            ctx.fillRect(0, 0, w, h);
-
-            const fontSize = Math.floor(CELL_H * 0.94);
-            ctx.font = `bold ${fontSize}px "Courier New", Courier, monospace`;
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'top';
-
-            for (let r = 0; r < rows; r++) {
-                const py = r * CELL_H;
-                for (let c = 0; c < cols; c++) {
-                    const idx = r * cols + c;
-                    const chCode = charBuffer[idx];
-                    if (chCode > 0) {
-                        ctx.fillStyle = colorBuffer[idx];
-                        ctx.fillText(CHARS[chCode - 1], c * CELL_W, py);
-                    }
-                }
-            }
-
-            requestAnimationFrame(render);
+          }
         }
+      }
+    }
+  }
 
-        requestAnimationFrame(render);
-    </script>
+  ctx.fillStyle='#020203';ctx.fillRect(0,0,innerWidth,innerHeight);
+  ctx.font=`bold ${Math.floor(CH*0.94)}px "Courier New",monospace`;
+  ctx.textAlign='left';ctx.textBaseline='top';
+
+  for(let r=0;r<rows;r++){
+    const py=r*CH;
+    for(let cl=0;cl<cols;cl++){
+      const idx=r*cols+cl;
+      const code=charBufferCode=chBuf[idx];
+      if(code>0){ctx.fillStyle=colBuf[idx];ctx.fillText(CHARS[code-1],cl*CW,py)}
+    }
+  }
+  requestAnimationFrame(render);
+}
+requestAnimationFrame(render);
+</script>
 </body>
 </html>
