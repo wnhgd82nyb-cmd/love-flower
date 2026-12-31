@@ -2,252 +2,266 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Для Дианы ❤️</title>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            background: radial-gradient(circle at center, #1a050d 0%, #050103 100%);
+            background: radial-gradient(circle at 50% 35%, #24040e 0%, #090104 75%, #000000 100%);
             overflow: hidden;
+            height: 100vh;
+            width: 100vw;
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: center;
-            height: 100vh;
-            font-family: 'Georgia', serif;
-            color: #fff;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Georgia, serif;
+            user-select: none;
+        }
+        .title-box {
+            position: absolute;
+            top: 4%;
+            width: 100%;
+            text-align: center;
+            z-index: 10;
+            padding: 0 20px;
+            pointer-events: none;
+        }
+        .title-box h1 {
+            font-size: clamp(1.6rem, 6vw, 2.8rem);
+            font-weight: 600;
+            background: linear-gradient(to right, #ff758f, #ffccd5, #ff4d6d);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 12px rgba(255, 77, 109, 0.6));
+            letter-spacing: 1px;
+        }
+        .title-box p {
+            margin-top: 6px;
+            font-size: clamp(0.85rem, 3.5vw, 1.1rem);
+            color: rgba(255, 194, 209, 0.85);
+            font-style: italic;
         }
         canvas {
-            position: absolute;
-            top: 0;
-            left: 0;
-            z-index: 1;
-        }
-        .header-text {
-            position: absolute;
-            top: 5%;
-            z-index: 2;
-            text-align: center;
-            pointer-events: none;
-            animation: fadeIn 3s ease-in-out;
-            padding: 0 15px;
-        }
-        .header-text h1 {
-            font-size: clamp(1.8rem, 4vw, 3rem);
-            color: #ff4d79;
-            text-shadow: 0 0 15px rgba(255, 77, 121, 0.8), 0 0 30px rgba(255, 20, 80, 0.5);
-            letter-spacing: 2px;
-            font-weight: normal;
-        }
-        .header-text p {
-            margin-top: 8px;
-            font-size: clamp(0.9rem, 2vw, 1.2rem);
-            color: #ffb3c6;
-            font-style: italic;
-            opacity: 0.9;
-        }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(-20px); }
-            to { opacity: 1; transform: translateY(0); }
+            display: block;
+            width: 100%;
+            height: 100%;
         }
     </style>
 </head>
 <body>
 
-    <div class="header-text">
+    <div class="title-box">
         <h1>Я люблю тебя, Диана ❤️</h1>
-        <p>Каждый лепесток этого букета состоит из моих слов для тебя</p>
+        <p>Каждый лепесток соткан из моих чувств к тебе</p>
     </div>
 
-    <canvas id="bouquetCanvas"></canvas>
+    <canvas id="scene"></canvas>
 
     <script>
-        const canvas = document.getElementById('bouquetCanvas');
+        const canvas = document.getElementById('scene');
         const ctx = canvas.getContext('2d');
 
-        let width, height;
+        let W, H, dpr;
         function resize() {
-            width = canvas.width = window.innerWidth;
-            height = canvas.height = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            W = window.innerWidth;
+            H = window.innerHeight;
+            canvas.width = W * dpr;
+            canvas.height = H * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
         window.addEventListener('resize', resize);
         resize();
 
-        const phrase = "Я люблю тебя, Диана • ";
-        let progress = 0;
+        const TEXT = "Я люблю тебя, Диана • ";
+        let grow = 0;
 
-        const roses = [
-            { dx: 0,    dy: -80,  scale: 1.15, hue: 345, stemEndX: 0,   stemEndY: 260 },
-            { dx: -95,  dy: -45,  scale: 0.95, hue: 335, stemEndX: -15, stemEndY: 260 },
-            { dx: 95,   dy: -45,  scale: 0.95, hue: 350, stemEndX: 15,  stemEndY: 260 },
-            { dx: -145, dy: 25,   scale: 0.85, hue: 330, stemEndX: -25, stemEndY: 260 },
-            { dx: 145,  dy: 25,   scale: 0.85, hue: 340, stemEndX: 25,  stemEndY: 260 },
-            { dx: -55,  dy: 35,   scale: 0.90, hue: 355, stemEndX: -5,  stemEndY: 260 },
-            { dx: 55,   dy: 35,   scale: 0.90, hue: 338, stemEndX: 5,   stemEndY: 260 }
+        // 5 крупных выразительных роз в букете
+        const bouquet = [
+            { x: 0,    y: -115, size: 88,  color: '#ff2a5f', inner: '#ff8fa3', tilt: 0 },     // Центр верх
+            { x: -105, y: -60,  size: 76,  color: '#e01e5a', inner: '#ff758f', tilt: -0.25 }, // Левая верх
+            { x: 105,  y: -60,  size: 76,  color: '#e01e5a', inner: '#ff758f', tilt: 0.25 },  // Правая верх
+            { x: -62,  y: 25,   size: 82,  color: '#ff1e56', inner: '#ffb3c1', tilt: -0.15 }, // Левая низ
+            { x: 62,   y: 25,   size: 82,  color: '#ff1e56', inner: '#ffb3c1', tilt: 0.15 }   // Правая низ
         ];
 
-        const particles = Array.from({ length: 45 }, () => ({
-            x: Math.random() * width,
-            y: Math.random() * height,
-            size: Math.random() * 2.5 + 1,
-            speedY: Math.random() * 0.6 + 0.2,
-            alpha: Math.random() * 0.6 + 0.2
+        const sparks = Array.from({ length: 40 }, () => ({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            r: Math.random() * 2 + 0.5,
+            vy: Math.random() * 0.5 + 0.2,
+            alpha: Math.random() * 0.7 + 0.2
         }));
-        function drawTextAlongCurve(points, text, fontSize, color, glow = false) {
+        // Отрисовка текста строго вдоль кривой с правильным интервалом
+        function drawCurvedText(points, str, fontSize, fillStyle, shadowColor) {
             ctx.save();
-            ctx.font = `italic ${fontSize}px Georgia, serif`;
-            ctx.fillStyle = color;
-            if (glow) {
-                ctx.shadowColor = color;
-                ctx.shadowBlur = 8;
+            ctx.font = `600 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+            ctx.fillStyle = fillStyle;
+            if (shadowColor) {
+                ctx.shadowColor = shadowColor;
+                ctx.shadowBlur = 10;
             }
 
-            let charIndex = 0;
+            let charIdx = 0;
+            let accDist = 0;
+            const spacing = fontSize * 0.68;
+
             for (let i = 1; i < points.length; i++) {
-                const p1 = points[i - 1];
-                const p2 = points[i];
-                const dx = p2.x - p1.x;
-                const dy = p2.y - p1.y;
-                const dist = Math.hypot(dx, dy);
-                const angle = Math.atan2(dy, dx);
+                const p0 = points[i - 1];
+                const p1 = points[i];
+                const dx = p1.x - p0.x;
+                const dy = p1.y - p0.y;
+                const segLen = Math.hypot(dx, dy);
+                accDist += segLen;
 
-                const char = text[charIndex % text.length];
-                const charWidth = ctx.measureText(char).width * 0.85;
+                if (accDist >= spacing) {
+                    const angle = Math.atan2(dy, dx);
+                    const ch = str[charIdx % str.length];
 
-                if (dist >= charWidth * 0.5) {
                     ctx.save();
                     ctx.translate(p1.x, p1.y);
-                    ctx.rotate(angle);
-                    ctx.fillText(char, 0, 0);
+                    // Переворачиваем букву, если она идет вверх ногами, чтобы читалось легко
+                    if (angle > Math.PI / 2 || angle < -Math.PI / 2) {
+                        ctx.rotate(angle + Math.PI);
+                    } else {
+                        ctx.rotate(angle);
+                    }
+                    ctx.fillText(ch, 0, 0);
                     ctx.restore();
-                    charIndex++;
+
+                    charIdx++;
+                    accDist = 0;
                 }
             }
             ctx.restore();
         }
 
-        function drawStemAndLeaves(cx, cy, rose, maxT) {
-            const startX = cx + rose.dx;
-            const startY = cy + rose.dy + 20 * rose.scale;
-            const endX = cx + rose.stemEndX;
-            const endY = cy + rose.stemEndY;
-            const ctrlX = cx + rose.dx * 0.6;
-            const ctrlY = (startY + endY) / 2;
+        // Стебель из текста
+        function drawStem(cx, cy, rose, tMax) {
+            const sx = cx + rose.x;
+            const sy = cy + rose.y + rose.size * 0.35;
+            const ex = cx + rose.x * 0.12;
+            const ey = cy + 250;
+            const ctrlX = cx + rose.x * 0.65;
+            const ctrlY = (sy + ey) * 0.5;
 
-            const stemPoints = [];
-            const steps = Math.floor(65 * maxT);
+            const pts = [];
+            const steps = Math.floor(80 * tMax);
             for (let i = 0; i <= steps; i++) {
-                const t = i / 65;
-                const x = (1 - t) * (1 - t) * startX + 2 * (1 - t) * t * ctrlX + t * t * endX;
-                const y = (1 - t) * (1 - t) * startY + 2 * (1 - t) * t * ctrlY + t * t * endY;
-                stemPoints.push({ x, y });
+                const t = i / 80;
+                const x = (1 - t) * (1 - t) * sx + 2 * (1 - t) * t * ctrlX + t * t * ex;
+                const y = (1 - t) * (1 - t) * sy + 2 * (1 - t) * t * ctrlY + t * t * ey;
+                pts.push({ x, y });
             }
-
-            drawTextAlongCurve(stemPoints, "Я люблю тебя, Диана ", 9, "#2ecc71", false);
-
-            if (maxT > 0.5) {
-                const leafBase = stemPoints[Math.floor(stemPoints.length * 0.45)];
-                if (leafBase) {
-                    const dir = rose.dx >= 0 ? 1 : -1;
-                    const leafPoints = [];
-                    for (let a = 0; a <= Math.PI * 2; a += 0.15) {
-                        const lx = leafBase.x + dir * (Math.sin(a) * 28 + 18);
-                        const ly = leafBase.y + Math.sin(a * 2) * 10 - 8;
-                        leafPoints.push({ x: lx, y: ly });
-                    }
-                    drawTextAlongCurve(leafPoints, "Диана ", 8, "#27ae60", false);
-                }
-            }
+            drawCurvedText(pts, "Я люблю тебя, Диана ", 10, "#38b000", "rgba(56, 176, 0, 0.4)");
         }
 
-        function drawTextRose(cx, cy, rose, maxT) {
-            const centerX = cx + rose.dx;
-            const centerY = cy + rose.dy;
-            const maxRadius = 68 * rose.scale;
+        // Объемный бутон розы из спиральных лепестков
+        function drawRose(cx, cy, rose, tMax) {
+            const rx = cx + rose.x;
+            const ry = cy + rose.y;
 
-            const layers = [
-                { rMult: 0.35, petals: 3, light: 75, size: 8,  offset: 0.2 },
-                { rMult: 0.65, petals: 5, light: 60, size: 9,  offset: 1.1 },
-                { rMult: 1.00, petals: 7, light: 48, size: 10, offset: 2.4 }
+            // Темная подложка под бутон для контраста и объема
+            const grad = ctx.createRadialGradient(rx, ry, 5, rx, ry, rose.size * 1.1);
+            grad.addColorStop(0, "rgba(255, 30, 86, 0.35)");
+            grad.addColorStop(0.7, "rgba(80, 0, 20, 0.25)");
+            grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(rx, ry, rose.size * 1.1, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 4 яруса лепестков: от плотного центра к широким внешним лепесткам
+            const rings = [
+                { r: 0.28, lobes: 3, font: 8.5, col: "#fff0f3", glow: "#ffccd5", phase: 0.3 },
+                { r: 0.52, lobes: 4, font: 9.5, col: rose.inner, glow: rose.color, phase: 1.4 },
+                { r: 0.78, lobes: 5, font: 10.5, col: rose.color, glow: rose.color, phase: 2.5 },
+                { r: 1.02, lobes: 5, font: 11.5, col: "#ff4d6d", glow: "#ff0a54", phase: 3.8 }
             ];
 
-            layers.forEach((layer, idx) => {
-                const layerProgress = Math.max(0, Math.min(1, (maxT * 1.4) - idx * 0.2));
-                if (layerProgress <= 0) return;
+            rings.forEach((ring, idx) => {
+                const p = Math.max(0, Math.min(1, tMax * 1.3 - idx * 0.15));
+                if (p <= 0) return;
 
-                const points = [];
-                const totalAngle = Math.PI * 2 * layerProgress;
-                const step = 0.065;
-
-                for (let theta = 0; theta <= totalAngle; theta += step) {
-                    const wave = 0.65 + 0.35 * Math.sin(layer.petals * theta + layer.offset);
-                    const r = maxRadius * layer.rMult * wave;
-                    const x = centerX + r * Math.cos(theta);
-                    const y = centerY + r * Math.sin(theta) * 0.88;
-                    points.push({ x, y });
+                const pts = [];
+                const maxA = Math.PI * 2 * p;
+                for (let a = 0; a <= maxA; a += 0.03) {
+                    // Форма лепестка с заостренным кончиком
+                    const petalShape = 0.72 + 0.28 * Math.pow(Math.sin(ring.lobes * a + ring.phase), 2);
+                    const rad = rose.size * ring.r * petalShape;
+                    const x = rx + rad * Math.cos(a + rose.tilt);
+                    const y = ry + rad * Math.sin(a + rose.tilt) * 0.92;
+                    pts.push({ x, y });
                 }
-
-                const color = `hsl(${rose.hue}, 90%, ${layer.light}%)`;
-                drawTextAlongCurve(points, phrase, layer.size * rose.scale, color, idx === 2);
+                drawCurvedText(pts, TEXT, ring.font, ring.col, ring.glow);
             });
         }
 
-        function drawRibbon(cx, cy, maxT) {
-            if (maxT < 0.7) return;
-            const ribbonY = cy + 200;
-            const ribbonPoints = [];
-            for (let t = -Math.PI; t <= Math.PI; t += 0.12) {
-                const scale = 55;
-                const x = cx + (scale * Math.cos(t)) / (1 + Math.sin(t) * Math.sin(t));
-                const y = ribbonY + (scale * Math.sin(t) * Math.cos(t)) / (1 + Math.sin(t) * Math.sin(t));
-                ribbonPoints.push({ x, y });
+        // Красивая обертка (конус букета) из текста
+        function drawWrap(cx, cy, tMax) {
+            if (tMax < 0.4) return;
+            const leftEdge = [
+                { x: cx - 155, y: cy + 30 },
+                { x: cx - 75,  y: cy + 160 },
+                { x: cx,       y: cy + 265 }
+            ];
+            const rightEdge = [
+                { x: cx + 155, y: cy + 30 },
+                { x: cx + 75,  y: cy + 160 },
+                { x: cx,       y: cy + 265 }
+            ];
+
+            function subdivide(arr) {
+                const res = [];
+                for (let i = 0; i <= 50; i++) {
+                    const t = i / 50;
+                    const x = (1 - t) * (1 - t) * arr[0].x + 2 * (1 - t) * t * arr[1].x + t * t * arr[2].x;
+                    const y = (1 - t) * (1 - t) * arr[0].y + 2 * (1 - t) * t * arr[1].y + t * t * arr[2].y;
+                    res.push({ x, y });
+                }
+                return res;
             }
-            drawTextAlongCurve(ribbonPoints, "Люблю Диану • ", 10, "#ff8fa3", true);
+
+            drawCurvedText(subdivide(leftEdge), "Я люблю тебя, Диана • ", 10, "rgba(255, 204, 213, 0.75)", "#ff8fa3");
+            drawCurvedText(subdivide(rightEdge), "Я люблю тебя, Диана • ", 10, "rgba(255, 204, 213, 0.75)", "#ff8fa3");
         }
 
-        function animate() {
-            ctx.clearRect(0, 0, width, height);
+        function loop() {
+            ctx.clearRect(0, 0, W, H);
 
-            particles.forEach(p => {
-                p.y -= p.speedY;
-                if (p.y < 0) {
-                    p.y = height;
-                    p.x = Math.random() * width;
-                }
+            // Искры на фоне
+            sparks.forEach(s => {
+                s.y -= s.vy;
+                if (s.y < 0) { s.y = H; s.x = Math.random() * W; }
+                ctx.fillStyle = `rgba(255, 143, 163, ${s.alpha})`;
                 ctx.beginPath();
-                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-                ctx.fillStyle = `rgba(255, 105, 140, ${p.alpha})`;
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
                 ctx.fill();
             });
 
-            if (progress < 1) {
-                progress += 0.008;
-            }
+            if (grow < 1) grow += 0.01;
 
-            const time = Date.now() * 0.0015;
-            const swayX = Math.sin(time) * 6;
-            const cx = width / 2 + swayX;
-            const cy = height / 2 + 20;
+            const sway = Math.sin(Date.now() * 0.0015) * 5;
+            const cx = W / 2 + sway;
+            const cy = H * 0.53;
+
+            // Масштаб под любой экран (Retina / мобильный / ПК)
+            const scale = Math.min(W / 390, H / 680, 1.25);
 
             ctx.save();
-            const screenScale = Math.min(width / 480, height / 650, 1.15);
             ctx.translate(cx, cy);
-            ctx.scale(screenScale, screenScale);
+            ctx.scale(scale, scale);
             ctx.translate(-cx, -cy);
 
-            roses.forEach(rose => drawStemAndLeaves(cx, cy, rose, progress));
-            drawRibbon(cx, cy, progress);
-            [...roses].reverse().forEach(rose => drawTextRose(cx, cy, rose, progress));
+            bouquet.forEach(r => drawStem(cx, cy, r, grow));
+            drawWrap(cx, cy, grow);
+            bouquet.forEach(r => drawRose(cx, cy, r, grow));
 
             ctx.restore();
-            requestAnimationFrame(animate);
+            requestAnimationFrame(loop);
         }
 
-        animate();
+        loop();
     </script>
 </body>
 </html>
