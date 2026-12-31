@@ -2,419 +2,190 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Диана я люблю тебя — Neon Bloom</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>диана я люблю тебя</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=JetBrains+Mono:wght@400;700&display=swap');
-  
-  * { margin: 0; padding: 0; box-sizing: border-box; }
+  * { margin: 0; padding: 0; }
   body {
     background: #000;
     overflow: hidden;
     height: 100vh;
-    cursor: none;
+    touch-action: none;
   }
-  canvas { display: block; }
-  
-  .ui {
-    position: absolute;
-    bottom: 24px;
+  canvas {
+    display: block;
     width: 100%;
-    text-align: center;
-    pointer-events: none;
-    z-index: 10;
-  }
-  .ui span {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 12px;
-    color: #ff2d95;
-    letter-spacing: 2px;
-    opacity: 0.5;
-    text-shadow: 0 0 10px #ff2d95;
-  }
-  
-  .cursor {
-    position: fixed;
-    width: 18px;
-    height: 18px;
-    border: 2px solid #ff2d95;
-    border-radius: 50%;
-    pointer-events: none;
-    z-index: 100;
-    transform: translate(-50%, -50%);
-    box-shadow: 0 0 15px #ff2d95, inset 0 0 8px #ff2d95;
-    transition: width 0.15s, height 0.15s;
-  }
-  .cursor.big {
-    width: 42px;
-    height: 42px;
+    height: 100%;
   }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="cursor" id="cursor"></div>
-<div class="ui"><span>CLICK TO RESTART • ДИАНА Я ЛЮБЛЮ ТЕБЯ</span></div>
 
 <script>
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
-const cursor = document.getElementById('cursor');
 
 let W, H, CX, CY;
-let mouseX = 0, mouseY = 0;
-let mouseDown = false;
-
 function resize() {
-  W = canvas.width = window.innerWidth;
-  H = canvas.height = window.innerHeight;
-  CX = W * 0.5;
-  CY = H * 0.48;
+  W = canvas.width = innerWidth * devicePixelRatio;
+  H = canvas.height = innerHeight * devicePixelRatio;
+  CX = W / 2;
+  CY = H / 2;
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
 }
-window.addEventListener('resize', resize);
+addEventListener('resize', resize);
 resize();
 
-// ============ НАСТРОЙКИ ============
 const TEXT = "диана я люблю тебя";
-const PETALS = 8;
-const LAYERS = 4;                 // слои лепестков
-const TEXTS_PER_LAYER = 14;
-const MAX_R = Math.min(W, H) * 0.42;
+const PETALS = 6;               // количество лепестков
+const PER_PETAL = 28;           // плотность одного лепестка
+const CENTER_COUNT = 25;        // плотность середины
 
 let progress = 0;
-let opened = false;
-let time = 0;
 let texts = [];
-let sparks = [];
-let hearts = [];
-let stars = [];
 
-// Звёзды фона
-for (let i = 0; i < 120; i++) {
-  stars.push({
-    x: Math.random() * W,
-    y: Math.random() * H,
-    s: Math.random() * 1.4 + 0.3,
-    a: Math.random() * 0.5 + 0.1,
-    tw: Math.random() * Math.PI * 2
-  });
-}
-
-// Создание всех текстовых частиц
-function createTexts() {
+function create() {
   texts = [];
-  
-  for (let layer = 0; layer < LAYERS; layer++) {
-    const layerScale = 1 - layer * 0.18;
-    const count = TEXTS_PER_LAYER - layer * 2;
-    
-    for (let p = 0; p < PETALS; p++) {
-      const baseAngle = (p / PETALS) * Math.PI * 2 + layer * 0.22;
-      
-      for (let i = 0; i < count; i++) {
-        const t = i / (count - 1);
-        
-        // Форма лепестка
-        const length = 0.18 + t * 0.82;
-        const width = Math.sin(t * Math.PI) * (0.32 - layer * 0.04);
-        
-        texts.push({
-          layer,
-          petal: p,
-          t,
-          baseAngle,
-          length,
-          width,
-          size: (11 + Math.random() * 7) * (1 - layer * 0.12),
-          phase: Math.random() * Math.PI * 2,
-          speed: 0.6 + Math.random() * 1.1,
-          alpha: 0.45 + Math.random() * 0.55,
-          hueShift: (Math.random() - 0.5) * 20
-        });
-      }
+
+  // Лепестки
+  for (let p = 0; p < PETALS; p++) {
+    const baseAngle = (p / PETALS) * Math.PI * 2;
+
+    for (let i = 0; i < PER_PETAL; i++) {
+      // t идёт от центра лепестка к краю
+      const t = i / (PER_PETAL - 1);
+
+      // Форма лепестка (узкий у основания, широкий в середине, острый на конце)
+      const length = 0.18 + t * 0.82;
+      const width = Math.sin(t * Math.PI) * 0.38;
+
+      // Небольшой разброс, чтобы было плотнее и живее
+      const angleJitter = (Math.random() - 0.5) * 0.22;
+      const lengthJitter = (Math.random() - 0.5) * 0.06;
+
+      texts.push({
+        type: 'petal',
+        baseAngle: baseAngle + angleJitter,
+        length: length + lengthJitter,
+        width: width,
+        t: t,
+        size: 10 + Math.random() * 5,
+        phase: Math.random() * 10,
+        alpha: 0.55 + Math.random() * 0.45
+      });
     }
   }
-  
-  // Центральные надписи
-  for (let i = 0; i < 18; i++) {
+
+  // Середина цветка
+  for (let i = 0; i < CENTER_COUNT; i++) {
     texts.push({
-      layer: -1,
-      petal: -1,
-      t: 0,
+      type: 'center',
       baseAngle: Math.random() * Math.PI * 2,
-      length: 0.05 + Math.random() * 0.14,
+      length: 0.04 + Math.random() * 0.16,
       width: 0,
-      size: 12 + Math.random() * 6,
-      phase: Math.random() * Math.PI * 2,
-      speed: 0.4 + Math.random() * 0.5,
-      alpha: 0.85 + Math.random() * 0.15,
-      hueShift: 0
+      t: 0,
+      size: 11 + Math.random() * 5,
+      phase: Math.random() * 10,
+      alpha: 0.8 + Math.random() * 0.2
     });
   }
 }
+create();
 
-// Искры
-function createSparks() {
-  sparks = [];
-  for (let i = 0; i < 90; i++) {
-    sparks.push({
-      angle: Math.random() * Math.PI * 2,
-      dist: Math.random() * 40,
-      speed: 0.8 + Math.random() * 2.2,
-      size: 1 + Math.random() * 2.8,
-      life: Math.random(),
-      maxLife: 1.2 + Math.random() * 2.5,
-      hue: 320 + Math.random() * 40
-    });
-  }
+function easeOut(t) {
+  return 1 - Math.pow(1 - t, 2.8);
 }
 
-// Сердечки
-function spawnHeart() {
-  if (hearts.length > 25) return;
-  hearts.push({
-    x: CX + (Math.random() - 0.5) * 60,
-    y: CY + 20,
-    vx: (Math.random() - 0.5) * 1.8,
-    vy: -1.5 - Math.random() * 2.5,
-    size: 8 + Math.random() * 10,
-    life: 0,
-    maxLife: 2.5 + Math.random() * 2,
-    rot: Math.random() * Math.PI * 2,
-    rotSpeed: (Math.random() - 0.5) * 0.08
-  });
-}
-
-createTexts();
-createSparks();
-
-function easeOutExpo(x) {
-  return x === 1 ? 1 : 1 - Math.pow(2, -10 * x);
-}
-function easeOutCubic(x) {
-  return 1 - Math.pow(1 - x, 3);
-}
-
-// Рисование сердца
-function drawHeart(x, y, size, alpha, rot) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(rot);
-  ctx.scale(size / 16, size / 16);
-  ctx.beginPath();
-  ctx.moveTo(0, 3);
-  ctx.bezierCurveTo(-8, -5, -14, 2, 0, 12);
-  ctx.bezierCurveTo(14, 2, 8, -5, 0, 3);
-  ctx.fillStyle = `rgba(255, 60, 140, ${alpha})`;
-  ctx.shadowColor = '#ff2d95';
-  ctx.shadowBlur = 15;
-  ctx.fill();
-  ctx.restore();
-}
-
-// Главный цикл
-function draw(timestamp) {
-  time = timestamp * 0.001;
-  
-  // Фон с лёгким trail
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+function draw() {
+  // Тёмный trail, как на скриншоте
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
   ctx.fillRect(0, 0, W, H);
-  
-  // Звёзды
-  stars.forEach(s => {
-    const twinkle = 0.5 + 0.5 * Math.sin(time * 2 + s.tw);
-    ctx.beginPath();
-    ctx.fillStyle = `rgba(255, 180, 220, ${s.a * twinkle})`;
-    ctx.arc(s.x, s.y, s.s, 0, Math.PI * 2);
-    ctx.fill();
-  });
-  
-  // Прогресс открытия
-  if (!opened) {
-    progress += 0.0058;
-    if (progress >= 1) {
-      progress = 1;
-      opened = true;
-    }
+
+  if (progress < 1) {
+    progress += 0.0065;
+    if (progress > 1) progress = 1;
   }
-  
-  const t = easeOutExpo(progress);
-  const breath = 1 + Math.sin(time * 1.4) * 0.025 * t; // дыхание цветка
-  
-  // Большое внешнее свечение
-  const outerGlow = ctx.createRadialGradient(CX, CY, 0, CX, CY, MAX_R * 1.9);
-  outerGlow.addColorStop(0, `rgba(255, 30, 120, ${0.18 * t})`);
-  outerGlow.addColorStop(0.4, `rgba(200, 20, 100, ${0.08 * t})`);
-  outerGlow.addColorStop(1, 'transparent');
-  ctx.fillStyle = outerGlow;
+
+  const open = easeOut(progress);
+  const time = performance.now() * 0.001;
+  const maxR = Math.min(W, H) * 0.41;
+
+  // Общее розовое свечение
+  const glow = ctx.createRadialGradient(CX, CY, 0, CX, CY, maxR * 1.5);
+  glow.addColorStop(0, `rgba(255, 40, 140, ${0.18 * open})`);
+  glow.addColorStop(0.5, `rgba(200, 20, 110, ${0.07 * open})`);
+  glow.addColorStop(1, 'transparent');
+  ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
-  
-  // ===== ТЕКСТОВЫЕ ЛЕПЕСТКИ =====
-  // Рисуем от внешних слоёв к внутренним
-  for (let layer = LAYERS - 1; layer >= -1; layer--) {
-    texts.filter(item => item.layer === layer).forEach(item => {
-      const open = t;
-      const radius = item.length * MAX_R * open * breath;
-      
-      let angle = item.baseAngle;
-      // Лёгкое покачивание
-      angle += Math.sin(time * item.speed + item.phase) * 0.055 * open;
-      
-      // Ширина лепестка
-      const side = Math.sin(item.t * Math.PI) * item.width * MAX_R * open * breath;
-      
-      const x = CX + Math.cos(angle) * radius + Math.cos(angle + Math.PI/2) * side;
-      const y = CY + Math.sin(angle) * radius + Math.sin(angle + Math.PI/2) * side;
-      
-      // Прозрачность с мерцанием
-      const flicker = 0.85 + 0.15 * Math.sin(time * 3 + item.phase);
-      let alpha = item.alpha * open * flicker;
-      if (layer === -1) alpha *= 1.15;
-      
-      const fontSize = item.size * (0.65 + 0.35 * open);
-      
-      // Цвет с небольшим сдвигом
-      const hue = 325 + item.hueShift;
-      
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(angle + Math.PI / 2);
-      
-      // Сильное неоновое свечение
-      ctx.shadowColor = `hsl(${hue}, 100%, 60%)`;
-      ctx.shadowBlur = 18 + 12 * open;
-      
-      ctx.font = `bold ${fontSize}px "JetBrains Mono", monospace`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      
-      // Основной текст
-      ctx.fillStyle = `hsla(${hue}, 100%, 70%, ${alpha})`;
-      ctx.fillText(TEXT, 0, 0);
-      
-      // Яркое ядро текста
-      ctx.shadowBlur = 6;
-      ctx.fillStyle = `hsla(${hue}, 100%, 88%, ${alpha * 0.85})`;
-      ctx.fillText(TEXT, 0, 0);
-      
-      ctx.restore();
-    });
+
+  // Рисуем все надписи
+  for (const p of texts) {
+    const radius = p.length * maxR * open;
+    const side = Math.sin(p.t * Math.PI) * p.width * maxR * open;
+
+    // Лёгкое живое покачивание
+    const angle = p.baseAngle + Math.sin(time * 0.8 + p.phase) * 0.035 * open;
+
+    const x = CX + Math.cos(angle) * radius + Math.cos(angle + Math.PI/2) * side;
+    const y = CY + Math.sin(angle) * radius + Math.sin(angle + Math.PI/2) * side;
+
+    const alpha = p.alpha * open * (0.8 + 0.2 * Math.sin(time * 2.2 + p.phase));
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle + Math.PI/2);
+
+    // Неоновое свечение (как на твоём видео)
+    ctx.shadowColor = '#ff2d95';
+    ctx.shadowBlur = 14;
+
+    ctx.font = `bold ${p.size}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // Основной цвет
+    ctx.fillStyle = `rgba(255, 70, 170, ${alpha})`;
+    ctx.fillText(TEXT, 0, 0);
+
+    // Более яркий слой поверх
+    ctx.shadowBlur = 5;
+    ctx.fillStyle = `rgba(255, 170, 220, ${alpha * 0.75})`;
+    ctx.fillText(TEXT, 0, 0);
+
+    ctx.restore();
   }
-  
-  // ===== СЕРДЦЕВИНА =====
-  if (t > 0.25) {
-    const coreT = easeOutCubic((t - 0.25) / 0.75);
-    const pulse = 1 + Math.sin(time * 3.2) * 0.12;
-    
-    // Большое мягкое ядро
-    const coreGrad = ctx.createRadialGradient(CX, CY, 0, CX, CY, 55 * coreT * pulse);
-    coreGrad.addColorStop(0, `rgba(255, 255, 230, ${0.95 * coreT})`);
-    coreGrad.addColorStop(0.25, `rgba(255, 180, 100, ${0.75 * coreT})`);
-    coreGrad.addColorStop(0.55, `rgba(255, 80, 140, ${0.35 * coreT})`);
-    coreGrad.addColorStop(1, 'transparent');
-    ctx.fillStyle = coreGrad;
+
+  // Яркая сердцевина
+  if (open > 0.25) {
+    const core = (open - 0.25) / 0.75;
+    const pulse = 1 + Math.sin(time * 2.8) * 0.08;
+
+    const cg = ctx.createRadialGradient(CX, CY, 0, CX, CY, 26 * core * pulse);
+    cg.addColorStop(0, `rgba(255, 255, 220, ${0.95 * core})`);
+    cg.addColorStop(0.4, `rgba(255, 140, 80, ${0.6 * core})`);
+    cg.addColorStop(1, 'transparent');
+    ctx.fillStyle = cg;
     ctx.beginPath();
-    ctx.arc(CX, CY, 60 * coreT * pulse, 0, Math.PI * 2);
+    ctx.arc(CX, CY, 30 * core * pulse, 0, Math.PI * 2);
     ctx.fill();
-    
-    // Яркая точка в центре
-    ctx.beginPath();
-    ctx.fillStyle = `rgba(255, 255, 255, ${0.9 * coreT})`;
-    ctx.shadowColor = '#fff';
-    ctx.shadowBlur = 25;
-    ctx.arc(CX, CY, 6 * coreT * pulse, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
   }
-  
-  // ===== ИСКРЫ =====
-  sparks.forEach(s => {
-    s.life += 0.016;
-    if (s.life > s.maxLife) {
-      s.life = 0;
-      s.dist = 20 + Math.random() * 50;
-      s.angle = Math.random() * Math.PI * 2;
-    }
-    
-    const lifeT = s.life / s.maxLife;
-    const alpha = Math.sin(lifeT * Math.PI) * 0.85 * t;
-    const dist = s.dist + lifeT * s.speed * 55;
-    
-    const x = CX + Math.cos(s.angle) * dist;
-    const y = CY + Math.sin(s.angle) * dist - lifeT * 25;
-    
-    ctx.beginPath();
-    ctx.fillStyle = `hsla(${s.hue}, 100%, 70%, ${alpha})`;
-    ctx.shadowColor = `hsl(${s.hue}, 100%, 60%)`;
-    ctx.shadowBlur = 10;
-    ctx.arc(x, y, s.size * (1 - lifeT * 0.5), 0, Math.PI * 2);
-    ctx.fill();
-  });
-  ctx.shadowBlur = 0;
-  
-  // ===== СЕРДЕЧКИ =====
-  if (opened && Math.random() < 0.04) spawnHeart();
-  
-  for (let i = hearts.length - 1; i >= 0; i--) {
-    const h = hearts[i];
-    h.life += 0.016;
-    h.x += h.vx;
-    h.y += h.vy;
-    h.vy += 0.015; // гравитация
-    h.rot += h.rotSpeed;
-    
-    const lifeT = h.life / h.maxLife;
-    const alpha = Math.sin(lifeT * Math.PI) * 0.9;
-    
-    if (h.life > h.maxLife) {
-      hearts.splice(i, 1);
-      continue;
-    }
-    
-    drawHeart(h.x, h.y, h.size * (1 - lifeT * 0.3), alpha, h.rot);
-  }
-  
-  // Реакция на мышь — небольшое притяжение
-  if (mouseDown) {
-    const dx = mouseX - CX;
-    const dy = mouseY - CY;
-    const dist = Math.sqrt(dx*dx + dy*dy);
-    if (dist < MAX_R * 1.3) {
-      // лёгкая рябь
-    }
-  }
-  
+
   requestAnimationFrame(draw);
 }
 
-// Курсор
-window.addEventListener('mousemove', e => {
-  mouseX = e.clientX;
-  mouseY = e.clientY;
-  cursor.style.left = e.clientX + 'px';
-  cursor.style.top = e.clientY + 'px';
-});
-
-window.addEventListener('mousedown', () => {
-  mouseDown = true;
-  cursor.classList.add('big');
-});
-window.addEventListener('mouseup', () => {
-  mouseDown = false;
-  cursor.classList.remove('big');
-});
-
-// Клик — полный перезапуск
-canvas.addEventListener('click', () => {
+// Тап — перезапуск
+function restart() {
   progress = 0;
-  opened = false;
-  hearts = [];
-  createTexts();
-  createSparks();
-});
+  create();
+}
+canvas.addEventListener('click', restart);
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  restart();
+}, {passive: false});
 
-// Запуск
-requestAnimationFrame(draw);
+draw();
 </script>
 </body>
 </html>
