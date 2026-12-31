@@ -41,7 +41,7 @@ if(tg){tg.ready();tg.expand();tg.setHeaderColor('#020204');tg.setBackgroundColor
 
 const c=document.getElementById('c'),ctx=c.getContext('2d');
 const PHRASE="Диана*я*люблю*тебя*";
-const CW=6.2,CH=9.6;
+const CW=6.5,CH=10.2;
 let cols=0,rows=0,zBuf,chBuf,colBuf;
 const t0=performance.now();
 
@@ -72,58 +72,60 @@ document.getElementById('loveBtn').onclick=()=>{
 function mix(a,b,t){return a*(1-t)+b*t}
 function ease(x){x=Math.min(1,Math.max(0,x));return 1-Math.pow(1-x,3)}
 
-// 3 яруса как в bloom.py: внутренний (7 лепестков), средний (7), внешний (8)
+// 3 яруса по 5 лепестков (как в bloom.py: k=5, сдвиг на 0.07 и поворотом)
 const LAYERS=[
-  {k:7,len:0.52,w:0.20,off:0.0},
-  {k:7,len:0.78,w:0.26,off:0.45},
-  {k:8,len:1.02,w:0.31,off:0.9}
+  {k:5,len:0.54,w:0.25,off:0.35},
+  {k:5,len:0.82,w:0.33,off:0.15},
+  {k:5,len:1.06,w:0.38,off:0.0}
 ];
 
 function render(now){
   const t=(now-t0)/1000;
+  // Формула раскрытия со скрина: bloom = ease((t - 0.7) / 4.3)
   const b=ease((t-0.3)/4.3)+Math.sin(t*1.2)*0.015*ease(t/2);
-  const rot=t*0.18;
+  const rot=t*0.16;
 
   zBuf.fill(-999);chBuf.fill(' ');
-  const scale=Math.min(innerWidth,innerHeight)*0.47;
-  const cx=cols/2,cy=rows*0.45;
+  const scale=Math.min(innerWidth,innerHeight)*0.50;
+  const cx=cols/2,cy=rows*0.46;
 
-  // Свет сверху-слева, как в оригинальном шейдере
-  const lx=-0.3,ly=-0.7,lz=0.65,ll=Math.hypot(lx,ly,lz);
+  // Источник света спереди-справа-сверху (как на скрине из TikTok)
+  const lx=0.55,ly=-0.55,lz=0.62,ll=Math.hypot(lx,ly,lz);
 
   LAYERS.forEach((L,layer)=>{
     const k=L.k;
-    const tilt=mix(0.06,0.28+layer*0.24,b);
-    const curl=(0.22+layer*0.16)*b;
+    // Формула наклона со скрина: tilt = mix(0.06, 0.30 + layer * 0.21, ease(bloom))
+    const tilt=mix(0.06,0.30+layer*0.21,b);
+    const curl=(0.20+layer*0.15)*b;
 
     for(let i=0;i<k;i++){
       const phi=(2*Math.PI*i)/k+layer*0.07+L.off+rot;
       const cosP=Math.cos(phi),sinP=Math.sin(phi);
 
-      for(let iu=0;iu<=44;iu++){
-        const u=iu/44;
-        // Форма лепестка из оригинала: length * sin(pi * u) ** 0.75
+      for(let iu=0;iu<=48;iu++){
+        const u=iu/48;
+        // Точная формула ширины лепестка со скрина: width = length * math.sin(math.pi * u) ** 0.75
         const width=L.len*L.w*Math.pow(Math.sin(Math.PI*u),0.75);
         const a=tilt+curl*u*u;
         const r=u*L.len*(0.28+0.72*b);
 
-        for(let iv=0;iv<=28;iv++){
-          const v=(iv/28)*2-1; // -1..1 поперек лепестка
+        for(let iv=0;iv<=34;iv++){
+          const v=(iv/34)*2-1; // от -1 до 1 поперек лепестка
 
-          // Чашеобразный изгиб каждого лепестка + подворот кончика
-          const cup=(v*v)*0.11*(1-u*0.25);
-          const locR=r*Math.sin(a*1.32)+cup;
-          const locY=-r*Math.cos(a*1.32)*0.72+(u*u*0.14*b);
+          // Глубокий желобок лепестка (v^2) — создает светотеневой перелом вдоль центра!
+          const cup=(v*v)*0.18*(1-u*0.2);
+          const locR=r*Math.sin(a*1.38)+cup;
+          const locY=-r*Math.cos(a*1.38)*0.68+(u*u*0.16*b);
           const locS=v*width;
 
           const x=locR*cosP-locS*sinP;
           const z0=locR*sinP+locS*cosP;
 
-          // Наклон 55° (вид сверху-сбоку 3/4, как на фото из TikTok!)
-          const y=locY*0.57-z0*0.82;
-          const z=locY*0.82+z0*0.57;
+          // Наклон 52° (вид 3/4 сверху-сбоку, как на скрине)
+          const y=locY*0.61-z0*0.79;
+          const z=locY*0.79+z0*0.61;
 
-          const persp=3.2/(3.2-z);
+          const persp=3.1/(3.1-z);
           const sx=Math.floor(cx+(x*scale*persp)/CW);
           const sy=Math.floor(cy+(y*scale*persp)/CH);
 
@@ -132,30 +134,31 @@ function render(now){
             if(z>zBuf[idx]){
               zBuf[idx]=z;
 
-              // Реальная нормаль поверхности лепестка для объемных теней
-              const nx=cosP*Math.sin(a)-v*sinP*0.75;
-              const ny=-Math.cos(a)*0.85+u*0.3;
-              const nz=sinP*Math.sin(a)+v*cosP*0.75+0.45;
+              // Реальная 3D-нормаль складки лепестка (из-за v*0.95 одна сторона лепестка яркая, другая уходит в тень)
+              const nx=cosP*Math.sin(a)-v*sinP*0.95;
+              const ny=-Math.cos(a)*0.80+u*0.35;
+              const nz=sinP*Math.sin(a)+v*cosP*0.95+0.40;
               const nLen=Math.hypot(nx,ny,nz);
 
+              // Строки со скрина: diffuse = max(0.0, dot(normal, light)) и rim = abs(normal.y) ** 2 * 0.35
               const diffuse=Math.max(0,(nx*lx+ny*ly+nz*lz)/(nLen*ll));
-              const rim=Math.pow(Math.abs(ny/nLen),2)*0.38;
+              const rim=Math.pow(Math.abs(ny/nLen),2)*0.35;
 
-              // Яркий светлый контур по краям каждого лепестка + глубокая тень у основания
-              const edgeRim=Math.pow(Math.abs(v),3.2)*0.52+Math.pow(u,4.2)*0.45;
-              const innerDark=Math.pow(u,1.15)*(0.38+0.62*(layer/2));
+              // Глубокое затемнение внутри чаши бутона (как черные провалы на скрине)
+              const centerDark=Math.pow(u,1.35)*(0.32+0.68*(layer/2));
+              // Светлый блик по краю лепестка
+              const edgeLight=Math.pow(Math.abs(v),3.8)*0.32+Math.pow(u,4.5)*0.28;
 
-              const br=Math.min(1.4,Math.max(0.04,(diffuse*0.62+rim+edgeRim)*innerDark));
+              const br=Math.min(1.45,Math.max(0.02,(diffuse*0.85+rim+edgeLight)*centerDark));
 
-              // Текст течет ВДОЛЬ каждого лепестка (u и v), чтобы лепестки читались отдельно!
-              const charPos=Math.floor(iu*0.75+iv*1.1+i*3+layer*5)%PHRASE.length;
-              chBuf[idx]=PHRASE[charPos];
+              // Непрерывный поток символов фразы "Диана*я*люблю*тебя*"
+              chBuf[idx]=PHRASE[(sx+sy*7)%PHRASE.length];
 
-              // Палитра оригинала: темно-бордовый внутри -> малиновый -> яркий бело-розовый на краях
-              const whiteHot=Math.pow(Math.max(0,br-0.55)/0.85,1.3);
-              const rCol=Math.min(255,Math.floor(35+220*Math.min(1,br)));
-              const gCol=Math.min(255,Math.floor(3+95*Math.pow(Math.min(1,br),2.1)+185*whiteHot));
-              const bCol=Math.min(255,Math.floor(16+125*Math.pow(Math.min(1,br),1.7)+165*whiteHot));
+              // Контрастный градиент: почти черный в тени -> темно-малиновый -> ярко-розовый -> бело-розовый на бликах
+              const whiteHot=Math.pow(Math.max(0,br-0.58)/0.85,1.25);
+              const rCol=Math.min(255,Math.floor(18+237*Math.min(1,br)));
+              const gCol=Math.min(255,Math.floor(2+85*Math.pow(Math.min(1,br),2.3)+195*whiteHot));
+              const bCol=Math.min(255,Math.floor(10+115*Math.pow(Math.min(1,br),1.9)+175*whiteHot));
               colBuf[idx]=`rgb(${rCol},${gCol},${bCol})`;
             }
           }
@@ -165,7 +168,7 @@ function render(now){
   });
 
   ctx.fillStyle='#020204';ctx.fillRect(0,0,innerWidth,innerHeight);
-  ctx.font='bold 9.5px "Courier New",monospace';ctx.textBaseline='top';
+  ctx.font='bold 9.8px "Courier New",monospace';ctx.textBaseline='top';
   for(let r=0;r<rows;r++){
     for(let cl=0;cl<cols;cl++){
       const idx=r*cols+cl;
